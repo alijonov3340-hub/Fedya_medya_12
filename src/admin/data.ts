@@ -24,17 +24,6 @@ export interface BotStatus {
   at?: number;
 }
 
-/** SMS (Eskiz) sozlamalari — parolsiz */
-export interface SmsInfo {
-  enabled: boolean;
-  connected: boolean;
-  email: string;
-  fromEnv: boolean;
-  from: string;
-  trigger: 'confirmed' | 'new';
-  template: string;
-}
-
 export interface AdminData {
   products: Product[];
   categories: Category[];
@@ -43,7 +32,6 @@ export interface AdminData {
   settings: StoredSettings;
   payments: PaymentsInfo;
   bot: BotStatus | null;
-  sms: SmsInfo;
   blob: boolean;
   adminCount: number;
 }
@@ -173,24 +161,12 @@ const ERRORS: Record<string, string> = {
   no_db: "Ma'lumotlar bazasi ulanmagan. Qo'llanmadagi «Neon» bo'limini bajaring.",
   courier_phone: "Yetkazib beruvchining telefon raqamini to'g'ri kiriting.",
   courier_name: 'Yetkazib beruvchining ismi yoki telefonini kiriting.',
-  sms_template: 'SMS matnini kiriting (kamida 5 ta belgi).',
-  sms_from: "Jo'natuvchi nomi 2–11 ta lotin harfi yoki raqamdan iborat bo'lsin.",
-  sms_email: "Eskiz'dagi email manzilingizni to'g'ri kiriting.",
-  sms_password: "Eskiz parolini (yoki maxfiy kalitini) kiriting.",
-  sms_auth: "Eskiz'ga kirib bo'lmadi — email yoki parol noto'g'ri.",
-  sms_not_connected: "Avval Eskiz hisobini ulang (email va parol).",
-  sms_phone: "Telefon raqam O'zbekiston raqami bo'lsin: +998 XX XXX XX XX.",
-  sms_failed: 'SMS yuborilmadi.',
 };
 
 export function adminError(e: unknown): string {
   const code = e instanceof ApiError ? e.code : 'network';
   if (code === 'in_use' && e instanceof ApiError && e.data?.count) {
     return `Bu kategoriyada ${e.data.count} ta mahsulot bor. Avval ularni boshqa kategoriyaga o'tkazing.`;
-  }
-  // Eskiz qaytargan aniq sabab
-  if (e instanceof ApiError && typeof e.data?.detail === 'string' && code.startsWith('sms_')) {
-    return code === 'sms_auth' ? `Eskiz'ga kirib bo'lmadi: ${e.data.detail}` : `${ERRORS[code] || 'Xatolik.'} Sabab: ${e.data.detail}`;
   }
   return ERRORS[code] || `Xatolik: ${code}`;
 }

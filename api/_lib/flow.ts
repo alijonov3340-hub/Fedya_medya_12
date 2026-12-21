@@ -1,78 +1,34 @@
 /**
  * Buyurtma bosqichlaridan keyingi ishlar — admin panel, bot va ilova birga ishlatadi:
- *  - holat o'zgargach: admin xabarlarini yangilash, mijozga Telegram xabari, SMS (sozlamaga ko'ra);
+ *  - holat o'zgargach: admin xabarlarini yangilash, mijozga Telegram xabari;
  *  - yetkazib beruvchi (kuryer) ma'lumoti;
  *  - mijozning "buyurtmani oldim / olmadim" tasdig'i.
  */
-import { renderSms, smsPhone } from '../../shared/sms.js';
-import type { Courier, Order, OrderSms, OrderStatus, ReceiptMark } from '../../shared/types.js';
+import type { Courier, Order, OrderStatus, ReceiptMark } from '../../shared/types.js';
 import { type Db, kvGet, kvSet } from './db.js';
 import { getOrder, loadSettings, setOrderStatus, updateOrder } from './data.js';
 import { HttpError } from './http.js';
 import { notifyAdmins, notifyCustomer, panelButton, refreshAdminMessages, sendAdminOrder } from './notify.js';
-import { eskizSend, orderSmsVars, smsCallbackUrl, smsCreds, smsErrorText } from './sms.js';
 import { esc } from './tg.js';
 
 export type OrderX = Order & { adminMsgs?: { chat: string; id: number }[] };
-type Settings = Awaited<ReturnType<typeof loadSettings>>;
 
 const now = () => new Date().toISOString();
 
-/* ---------------- SMS ---------------- */
-
-/**
- * Buyurtma bo'yicha SMS yuboradi va natijani buyurtmaga yozadi.
- * Avtomatik (new / confirmed) — faqat SMS yoqilgan, vaqti mos va oldin yuborilmagan bo'lsa. manual — admin "Qayta yuborish" bosganda.
- */
-export async function orderSms(d: Db, o: Order, event: OrderSms['event'], url: string, s?: Settings): Promise<OrderX | null> {
-  const st = s || (await loadSettings(d));
-  const cfg = st.priv.sms;
-  if (event !== 'manual' && (!cfg.enabled || cfg.trigger !== event || o.sms?.ok)) return null;
-  const creds = smsCreds(cfg);
-  const phone = smsPhone(o.customer.phone);
-  const at = now();
-  let rec: OrderSms;
-  if (!creds) rec = { at, ok: false, event, phone: o.customer.phone, error: 'Eskiz ulanmagan (Admin panel → SMS)' };
-  else if (!phone) rec = { at, ok: false, event, phone: o.customer.phone, error: "Telefon raqam O'zbekiston raqami emas" };
-  else {
-    const text = renderSms(cfg.template, orderSmsVars(o, st.stored.shopName, st.stored.phone));
-    try {
-      const id = await eskizSend(d, creds, phone, text, cfg.from, smsCallbackUrl(url, o.id));
-      rec = { at, ok: true, event, phone, ...(id ? { id } : {}) };
-    } catch (e) {
-      rec = { at, ok: false, event, phone, error: smsErrorText(e) };
-    }
-  }
-  const u = (await updateOrder(d, o.id, { set: { sms: rec } })) as OrderX | null;
-  if (u) await refreshAdminMessages(u, st.stored.shopName);
-  if (!rec.ok && event !== 'manual' && phone) await alertSmsFailure(d, u || o, rec.error || '');
-  return u;
-}
-
-/** SMS yuborilmasa adminlarga xabar (bir xil xato 6 soatda bir martadan ko'p emas). */
-async function alertSmsFailure(d: Db, o: Order, error: string) {
-  const last = await kvGet<{ at: number; error: string } | null>(d, 'sms:alert', null);
-  if (last && last.error === error && Date.now() - last.at < 6 * 3600e3) return;
-  await kvSet(d, 'sms:alert', { at: Date.now(), error });
-  await notifyAdmins(d, `📩 <b>SMS yuborilmadi</b> · #${esc(o.id)}\n${esc(error)}\n\nAdmin panel → «SMS xabarlar» bo'limini tekshiring.`);
-}
-
 /* ---------------- holat va yangi buyurtma ---------------- */
 
-/** Holat o'zgargach: admin xabarlari, mijozga xabar va (sozlamaga ko'ra) SMS. */
+/** Holat o'zgargach: admin xabarlari va mijozga xabar. */
 export async function afterStatus(d: Db, o: OrderX, to: OrderStatus, url: string) {
   const s = await loadSettings(d);
   await refreshAdminMessages(o, s.stored.shopName);
   await notifyCustomer(o, to, url, s.stored.phone);
-  if (to === 'confirmed') await orderSms(d, o, 'confirmed', url, s).catch((e) => console.error('sms', e));
 }
 
-/** Yangi (naqd) yoki to'langan (onlayn) buyurtma: adminlarga xabar, mijozga xabar va (sozlamaga ko'ra) SMS. */
+/** Yangi (naqd) yoki to'langan (onlayn) buyurtma: adminlarga va mijozga xabar. */
 export async function afterNewOrder(d: Db, o: Order, url: string, event: 'new' | 'paid' = 'new') {
   const s = await loadSettings(d);
   await sendAdminOrder(d, o, s.stored.shopName).catch((e) => console.error('admin notify', e));
   await notifyCustomer(o, event, url, s.stored.phone);
-  await orderSms(d, o, 'new', url, s).catch((e) => console.error('sms', e));
 }
 
 /* ---------------- yetkazib beruvchi ---------------- */

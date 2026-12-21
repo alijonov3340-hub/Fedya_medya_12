@@ -71,14 +71,10 @@ export function adminText(o: Order, shopName: string): string {
       : o.receiveIssue
         ? `⚠️ <b>Mijoz buyurtmani olmaganini aytdi</b> · ${esc(fmtDate(o.receiveIssue.at))}`
         : null,
-    o.sms ? (o.sms.ok ? `📩 SMS yuborildi${smsState(o.sms.status)}` : `📩 SMS yuborilmadi: ${esc(o.sms.error || '')}`) : null,
   ]
     .filter((l) => l !== null)
     .join('\n');
 }
-
-const smsState = (st?: string) =>
-  !st ? '' : st === 'DELIVRD' ? ' · yetkazildi ✅' : /UNDELIV|REJECT|EXPIRED|FAIL/i.test(st) ? ` · yetkazilmadi (${esc(st)})` : '';
 
 /** Admin panelda shu buyurtmani ochadigan tugma (faqat https manzilda) */
 export function panelButton(o: Order, text = '⚙️ Panelda ochish'): Btn | null {

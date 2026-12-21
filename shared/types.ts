@@ -125,24 +125,10 @@ export interface PublicSettings {
   bot: { username: string; mainApp: boolean };
 }
 
-/** SMS (Eskiz.uz) sozlamalari. Parol hech qachon ilovaga (brauzerga) yuborilmaydi. */
-export interface SmsSettings {
-  enabled: boolean;
-  email: string;
-  password: string;
-  /** jo'natuvchi nomi (Eskiz bergan "nik"), odatiy — 4546 */
-  from: string;
-  /** qachon yuboriladi: admin qabul qilganda yoki buyurtma berilganda */
-  trigger: 'confirmed' | 'new';
-  /** matn: {dokon} {tel} {raqam} {summa} {ism} */
-  template: string;
-}
-
 export interface PrivateSettings {
   paymentToken: string;
   onlineEnabled: boolean;
   onlineLabel: string;
-  sms?: SmsSettings;
 }
 
 export interface CatalogPayload {
@@ -179,18 +165,6 @@ export interface Courier { name: string; phone: string; note?: string }
 /** Mijozning tasdig'i: ilova yoki bot tugmasi orqali */
 export interface ReceiptMark { at: string; via: 'app' | 'bot' }
 
-export interface OrderSms {
-  at: string;
-  ok: boolean;
-  event: 'new' | 'confirmed' | 'manual';
-  phone: string;
-  id?: string;
-  error?: string;
-  /** Eskiz yetkazish hisobotidan: DELIVRD, UNDELIV, REJECTED, EXPIRED */
-  status?: string;
-  statusAt?: string;
-}
-
 export interface Order {
   id: string;
   userId: number;
@@ -217,7 +191,6 @@ export interface Order {
   received?: ReceiptMark | null;
   /** mijoz buyurtmani olmaganini aytdi (admin hal qilguncha) */
   receiveIssue?: ReceiptMark | null;
-  sms?: OrderSms | null;
 }
 
 export interface CartLine { id: string; size: string; color: string; qty: number }

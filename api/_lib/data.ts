@@ -3,9 +3,8 @@
  */
 import crypto from 'node:crypto';
 import { DEFAULT_PRIVATE, DEFAULT_SETTINGS, SEED_BANNERS, SEED_CATEGORIES, seedProducts } from '../../shared/seed.js';
-import { DEFAULT_SMS } from '../../shared/sms.js';
 import type {
-  Banner, CatalogPayload, Category, Order, OrderHistory, OrderStatus, PrivateSettings, Product, Promo, PublicSettings, SmsSettings,
+  Banner, CatalogPayload, Category, Order, OrderHistory, OrderStatus, PrivateSettings, Product, Promo, PublicSettings,
 } from '../../shared/types.js';
 import { type Db, getDb, kvGet, kvSet } from './db.js';
 import { envAdminUsers } from './tg.js';
@@ -67,11 +66,7 @@ export async function loadSettings(d: Db) {
   );
   const m = Object.fromEntries(rows.map((r) => [r.key, r.value]));
   const stored = mergeSettings(m.settings);
-  const priv: PrivateSettings & { sms: SmsSettings } = {
-    ...DEFAULT_PRIVATE,
-    ...(m.private || {}),
-    sms: { ...DEFAULT_SMS, ...(m.private?.sms || {}) },
-  };
+  const priv: PrivateSettings = { ...DEFAULT_PRIVATE, ...(m.private || {}) };
   const bot: BotState | null = m.bot || null;
   return { stored, priv, bot, v: Number(m.catalog_v) || 0, pub: publicSettings(stored, priv, bot) };
 }

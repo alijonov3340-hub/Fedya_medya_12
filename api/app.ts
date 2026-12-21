@@ -7,9 +7,7 @@
  *   POST /api/app?r=order-action   — bekor qilish / qayta to'lash / naqdga o'tkazish / "oldim" / "olmadim"
  *   POST /api/app?r=promo          — promo-kodni tekshirish
  *   GET  /api/app?r=me             — admin ekanini bilish
- *   POST /api/app?r=sms-cb         — Eskiz SMS yetkazish hisoboti (imzolangan manzil)
  */
-import crypto from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { waitUntil } from '@vercel/functions';
 import { calcTotals, checkPromo, deliveryFee, REGIONS } from '../shared/shop.js';
@@ -18,7 +16,7 @@ import { getTgUser, requireUser } from './_lib/auth.js';
 import { type Db, getDb, requireDb } from './_lib/db.js';
 import {
   deleteOrder, getOrder, getProducts, getPromo, insertOrder, isAdmin, loadSettings, newOrderId, normCode, paymentToken,
-  publicCatalog, recentOrderCount, setOrderStatus, updateOrder, userOrders, usePromo,
+  publicCatalog, recentOrderCount, setOrderStatus, userOrders, usePromo,
 } from './_lib/data.js';
 import { afterNewOrder, afterReceipt, confirmReceipt, reportNotReceived } from './_lib/flow.js';
 import { body, handle, HttpError, method, noStore, q, str, text } from './_lib/http.js';
@@ -26,14 +24,13 @@ import { readImage } from './_lib/media.js';
 import { adminTargets, refreshAdminMessages } from './_lib/notify.js';
 import { createInvoiceLink } from './_lib/pay.js';
 import { maybeSetupBot } from './_lib/setup.js';
-import { smsKey } from './_lib/sms.js';
 import { appUrl, esc, tg } from './_lib/tg.js';
 
 type Settings = Awaited<ReturnType<typeof loadSettings>>;
 
 /** Mijozga ko'rsatiladigan buyurtma (admin izohi va xizmat ma'lumotlarisiz). */
 const publicOrder = (o: Order) => {
-  const { note: _n, adminMsgs: _m, payment: _p, sms: _s, ...rest } = o as Order & { adminMsgs?: unknown };
+  const { note: _n, adminMsgs: _m, payment: _p, ...rest } = o as Order & { adminMsgs?: unknown };
   return rest;
 };
 
@@ -223,37 +220,6 @@ async function orderAction(req: VercelRequest) {
   throw new HttpError(400, 'action');
 }
 
-/** Eskiz SMS yetkazish hisoboti: faqat biz imzolagan manzil (o + k) qabul qilinadi. */
-async function smsCallback(req: VercelRequest, res: VercelResponse) {
-  noStore(res);
-  const id = str(q(req, 'o'), 20);
-  const k = Buffer.from(q(req, 'k'));
-  const want = Buffer.from(id ? smsKey(id) : '');
-  if (!id || k.length !== want.length || !crypto.timingSafeEqual(k, want)) throw new HttpError(403, 'forbidden');
-  // hisobot JSON yoki forma (x-www-form-urlencoded) ko'rinishida kelishi mumkin
-  let b: any = {};
-  const raw = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : req.body;
-  if (typeof raw === 'string' && raw.trim() && !raw.trim().startsWith('{')) b = Object.fromEntries(new URLSearchParams(raw));
-  else {
-    try {
-      b = body(req);
-    } catch {
-      /* bo'sh yoki noto'g'ri JSON */
-    }
-  }
-  const status = str(b?.status ?? q(req, 'status'), 20).toUpperCase();
-  const d = await requireDb();
-  const o = await getOrder(d, id);
-  if (o?.sms && /^[A-Z_]{3,20}$/.test(status) && o.sms.status !== status) {
-    const u = await updateOrder(d, id, { set: { sms: { ...o.sms, status, statusAt: new Date().toISOString() } } });
-    if (u) {
-      const s = await loadSettings(d);
-      waitUntil(refreshAdminMessages(u as Order & { adminMsgs?: { chat: string; id: number }[] }, s.stored.shopName).catch(() => {}));
-    }
-  }
-  return { ok: true };
-}
-
 async function promoCheck(req: VercelRequest) {
   method(req, 'POST');
   requireUser(req);
@@ -292,7 +258,6 @@ const routes: Record<string, (req: VercelRequest, res: VercelResponse) => Promis
   order: (req, res) => (req.method === 'POST' ? createOrder(req) : oneOrder(req, res)),
   orders: myOrders,
   'order-action': orderAction,
-  'sms-cb': smsCallback,
   promo: promoCheck,
   me,
   media,

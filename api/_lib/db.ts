@@ -32,7 +32,7 @@ function create(): Db | null {
   };
 }
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 const DDL = [
   `create table if not exists kv (
@@ -63,6 +63,10 @@ const DDL = [
      mime text not null,
      data text not null,
      created_at timestamptz not null default now())`,
+  // 2: olib tashlangan SMS (Eskiz) imkoniyatidan qolgan ma'lumotlarni tozalash
+  `delete from kv where key in ('sms:token', 'sms:alert')`,
+  `update kv set value = value - 'sms' where key = 'private' and value->'sms' is not null`,
+  `update orders set data = data - 'sms' where data->'sms' is not null`,
 ];
 
 async function seed(d: Db) {

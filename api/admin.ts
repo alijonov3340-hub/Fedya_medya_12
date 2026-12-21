@@ -6,9 +6,8 @@
 import crypto from 'node:crypto';
 import type { VercelRequest } from '@vercel/node';
 import { waitUntil } from '@vercel/functions';
-import { formatSum, NEXT_STATUS } from '../shared/shop.js';
-import { renderSms, smsPhone, smsSafe } from '../shared/sms.js';
-import type { Banner, Category, Order, OrderStatus, Product, Promo, SmsSettings } from '../shared/types.js';
+import { NEXT_STATUS } from '../shared/shop.js';
+import type { Banner, Category, Order, OrderStatus, Product, Promo } from '../shared/types.js';
 import { requireAdmin } from './_lib/auth.js';
 import { cleanBanner, cleanCategory, cleanCourier, cleanProduct, cleanPromo, cleanSettings } from './_lib/clean.js';
 import { type Db, kvDel, kvSet, requireDb } from './_lib/db.js';
@@ -18,10 +17,9 @@ import {
 } from './_lib/data.js';
 import { body, bool, handle, HttpError, noStore, q, str, text } from './_lib/http.js';
 import { errMessage, noteUploadIssue, noteUploadOk } from './_lib/diag.js';
-import { afterStatus, forgetCourier, orderSms, recentCouriers, rememberCourier, resolveIssue, saveCourier } from './_lib/flow.js';
+import { afterStatus, forgetCourier, recentCouriers, rememberCourier, resolveIssue, saveCourier } from './_lib/flow.js';
 import { blobEnabled, decodeImage, storeImage } from './_lib/media.js';
 import { refreshAdminMessages } from './_lib/notify.js';
-import { type Creds, eskizAddTemplate, eskizBalance, eskizCheck, eskizSend, eskizTemplates, smsCreds, smsErrorText } from './_lib/sms.js';
 import { testPaymentToken } from './_lib/pay.js';
 import { botInfo, setupBot } from './_lib/setup.js';
 import { appUrl, envAdminUsers, tg } from './_lib/tg.js';
@@ -34,29 +32,6 @@ const tokenKind = (t: string) => (/:TEST:/i.test(t) ? 'test' : /:LIVE:/i.test(t)
 async function orderUpdated(d: Db, o: OrderX) {
   const s = await loadSettings(d);
   await refreshAdminMessages(o, s.stored.shopName);
-}
-
-/** SMS sozlamalari ilovaga parolsiz beriladi */
-function smsInfo(cfg: SmsSettings, creds: Creds | null) {
-  return {
-    enabled: cfg.enabled,
-    connected: !!creds,
-    email: creds?.email || '',
-    fromEnv: !!creds?.fromEnv,
-    from: cfg.from,
-    trigger: cfg.trigger,
-    template: cfg.template,
-  };
-}
-
-/** Sinov SMS uchun namunaviy buyurtma ma'lumotlari */
-const sampleVars = (shopName: string, phone: string) => ({ dokon: shopName, tel: phone, raqam: 'AM-TEST7', summa: formatSum(349000), ism: 'Aziz' });
-
-async function requireSms(d: Db) {
-  const s = await loadSettings(d);
-  const creds = smsCreds(s.priv.sms);
-  if (!creds) throw new HttpError(400, 'sms_not_connected');
-  return { s, creds };
 }
 
 async function nextSort(d: Db, kind: string) {
@@ -77,9 +52,7 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
   order: async (req, d) => {
     const o = await getOrder(d, q(req, 'id'));
     if (!o) throw new HttpError(404, 'not_found');
-    const s = await loadSettings(d);
-    const sms = { enabled: s.priv.sms.enabled, connected: !!smsCreds(s.priv.sms), trigger: s.priv.sms.trigger };
-    return { ok: true, order: o, couriers: await recentCouriers(d), sms };
+    return { ok: true, order: o, couriers: await recentCouriers(d) };
   },
 
   'order.status': async (req, d, b, me) => {
@@ -134,15 +107,6 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
     return { ok: true, order: await resolveIssue(d, o, me.id) };
   },
 
-  /** SMS ni qayta (qo'lda) yuborish */
-  'order.sms': async (req, d, b) => {
-    const o = await getOrder(d, str(b.id, 20));
-    if (!o) throw new HttpError(404, 'not_found');
-    const { s } = await requireSms(d);
-    const u = await orderSms(d, o, 'manual', appUrl(req), s);
-    return { ok: true, order: u || o };
-  },
-
   /* ---------- katalog ---------- */
   catalog: async (_req, d) => {
     const [products, categories, banners, promos, s, admins, bot] = await Promise.all([
@@ -167,7 +131,6 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
         onlineLabel: s.priv.onlineLabel,
       },
       bot: bot ? { username: bot.username, mainApp: !!bot.mainApp, webhook: bot.webhook, error: bot.error, at: bot.at } : null,
-      sms: smsInfo(s.priv.sms, smsCreds(s.priv.sms)),
       blob: blobEnabled(),
       adminCount: new Set([...envAdminUsers(), ...admins.map((a) => a.id)]).size,
     };
@@ -277,89 +240,6 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
     await kvSet(d, 'private', priv);
     await bumpCatalog(d);
     return { ok: true, settings: next };
-  },
-
-  /* ---------- SMS (Eskiz.uz) ---------- */
-  /** Holat: balans va Eskiz'dagi shablonlar (ulangan bo'lsa) */
-  sms: async (_req, d) => {
-    const s = await loadSettings(d);
-    const creds = smsCreds(s.priv.sms);
-    const out: Record<string, unknown> = { ok: true, sms: smsInfo(s.priv.sms, creds) };
-    if (creds) {
-      const [bal, tpl] = await Promise.allSettled([eskizBalance(d, creds), eskizTemplates(d, creds)]);
-      out.balance = bal.status === 'fulfilled' ? bal.value : null;
-      out.templates = tpl.status === 'fulfilled' ? tpl.value : null;
-      const fail = [bal, tpl].find((x): x is PromiseRejectedResult => x.status === 'rejected');
-      if (fail) out.error = smsErrorText(fail.reason);
-    }
-    return out;
-  },
-
-  'sms.save': async (_req, d, b) => {
-    const s = await loadSettings(d);
-    const cur = s.priv.sms;
-    const next: SmsSettings = { ...cur };
-    if (typeof b.enabled === 'boolean') next.enabled = b.enabled;
-    if (b.trigger === 'new' || b.trigger === 'confirmed') next.trigger = b.trigger;
-    if (typeof b.template === 'string') {
-      const t = smsSafe(text(b.template, 600));
-      if (t.length < 5) throw new HttpError(400, 'sms_template');
-      next.template = t;
-    }
-    if (typeof b.from === 'string') {
-      const f = str(b.from, 11);
-      if (f && !/^[\w .-]{2,11}$/.test(f)) throw new HttpError(400, 'sms_from');
-      next.from = f || '4546';
-    }
-    if (b.clear) {
-      next.email = '';
-      next.password = '';
-      await kvDel(d, 'sms:token');
-    }
-    const email = str(b.email, 120);
-    const password = String(b.password ?? '').trim().slice(0, 200);
-    if (email || password) {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'sms_email');
-      const pw = password || (email === cur.email ? cur.password : '');
-      if (!pw) throw new HttpError(400, 'sms_password');
-      try {
-        await eskizCheck(d, { email, password: pw });
-      } catch (e) {
-        throw new HttpError(400, 'sms_auth', { detail: smsErrorText(e) });
-      }
-      next.email = email;
-      next.password = pw;
-    }
-    if (next.enabled && !smsCreds(next)) throw new HttpError(400, 'sms_not_connected');
-    await kvSet(d, 'private', { ...s.priv, sms: next });
-    return { ok: true, sms: smsInfo(next, smsCreds(next)) };
-  },
-
-  /** Sinov SMS: joriy (yoki hali saqlanmagan) matn bilan yoki Eskiz test matni bilan */
-  'sms.test': async (_req, d, b) => {
-    const { s, creds } = await requireSms(d);
-    const phone = smsPhone(str(b.phone, 30));
-    if (!phone) throw new HttpError(400, 'sms_phone');
-    const tpl = typeof b.template === 'string' && b.template.trim() ? text(b.template, 600) : s.priv.sms.template;
-    const message = b.kind === 'eskiz' ? 'Bu Eskiz dan test' : renderSms(tpl, sampleVars(s.stored.shopName, s.stored.phone));
-    try {
-      const id = await eskizSend(d, creds, phone, message, s.priv.sms.from);
-      return { ok: true, id, text: message };
-    } catch (e) {
-      throw new HttpError(400, 'sms_failed', { detail: smsErrorText(e), text: message });
-    }
-  },
-
-  /** Matnni Eskiz'ga shablon sifatida moderatsiyaga yuborish */
-  'sms.template': async (_req, d, b) => {
-    const { creds } = await requireSms(d);
-    const t = smsSafe(text(b.text, 600));
-    if (t.length < 5) throw new HttpError(400, 'sms_template');
-    try {
-      return { ok: true, message: await eskizAddTemplate(d, creds, t) };
-    } catch (e) {
-      throw new HttpError(400, 'sms_failed', { detail: smsErrorText(e) });
-    }
   },
 
   /* ---------- rasm yuklash ---------- */

@@ -17,7 +17,6 @@ import { type AdminNav, AdminNavCtx, type AdminPage, useAdminNav } from './nav';
 import { OrderPage, OrdersPage } from './Orders';
 import { ProductEditor, ProductsPage } from './Products';
 import { AdminsPage, BotPage, PaymentsPage, SettingsPage } from './Settings';
-import { SmsPage } from './Sms';
 
 type Entry = AdminPage & { key: number };
 let seq = 0;
@@ -50,8 +49,6 @@ function renderPage(p: AdminPage): ReactNode {
       return <AdminsPage />;
     case 'bot':
       return <BotPage />;
-    case 'sms':
-      return <SmsPage />;
   }
 }
 
@@ -308,7 +305,6 @@ function Dashboard() {
   const productsById = useMemo(() => new Map(data.products.map((p) => [p.id, p])), [data.products]);
   const newCount = stats?.newCount ?? 0;
   const issueCount = stats?.issueCount ?? 0;
-  const sms = data.sms;
 
   return (
     <Page
@@ -412,13 +408,6 @@ function Dashboard() {
           sub={online ? (data.settings.payments.cash ? 'Naqd + onlayn' : 'Faqat onlayn') : 'Faqat naqd'}
           dot={online ? (pay.tokenKind === 'test' ? 'warn' : 'ok') : 'off'}
           onClick={() => nav.push({ name: 'payments' })}
-        />
-        <Tile
-          icon="message"
-          title="SMS xabarlar"
-          sub={sms.connected ? (sms.enabled ? 'Yoqilgan' : "O'chirilgan") : 'Ulanmagan'}
-          dot={sms.connected && sms.enabled ? 'ok' : 'off'}
-          onClick={() => nav.push({ name: 'sms' })}
         />
         <Tile icon="sliders" title="Sozlamalar" sub="Do'kon, yetkazish" onClick={() => nav.push({ name: 'settings' })} />
         <Tile icon="users" title="Adminlar" sub={`${data.adminCount} ta`} onClick={() => nav.push({ name: 'admins' })} />

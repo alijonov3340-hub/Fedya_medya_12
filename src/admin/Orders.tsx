@@ -3,7 +3,6 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NEXT_STATUS, pick, STATUS_TEXT } from '../../shared/shop';
-import { prettyPhone } from '../../shared/sms';
 import type { Courier, Order, OrderStatus } from '../../shared/types';
 import { Icon } from '../components/Icons';
 import { LineThumb } from '../components/Media';
@@ -206,16 +205,7 @@ const HISTORY_TEXT: Record<string, string> = {
   resolved: 'Muammo hal qilindi',
 };
 
-/** Eskiz yetkazish hisobotidagi holatlar */
-const SMS_STATUS: Record<string, string> = {
-  DELIVRD: 'telefonga yetib bordi',
-  UNDELIV: 'telefonga yetmadi',
-  REJECTED: 'operator rad etdi',
-  EXPIRED: "muddati o'tdi",
-};
-
-type SmsMeta = { enabled: boolean; connected: boolean; trigger: 'new' | 'confirmed' };
-type OrderResp = { order: Order; couriers?: Courier[]; sms?: SmsMeta };
+type OrderResp = { order: Order; couriers?: Courier[] };
 
 const viaText = (v?: string) => (v === 'bot' ? 'Telegram tugmasi orqali' : 'ilovada');
 const telHref = (p: string) => `tel:${p.replace(/[^\d+]/g, '')}`;
@@ -312,7 +302,6 @@ export function OrderPage({ id }: { id: string }) {
   const [busy, setBusy] = useState('');
   const [note, setNote] = useState('');
   const [couriers, setCouriers] = useState<Courier[]>([]);
-  const [sms, setSms] = useState<SmsMeta | null>(null);
   const [sheet, setSheet] = useState<'ship' | 'edit' | null>(null);
 
   const load = useCallback(async () => {
@@ -321,7 +310,6 @@ export function OrderPage({ id }: { id: string }) {
       setO(r.order);
       setNote(r.order.note || '');
       if (r.couriers) setCouriers(r.couriers);
-      if (r.sms) setSms(r.sms);
       setErr('');
     } catch (e) {
       setErr(adminError(e));
@@ -332,8 +320,8 @@ export function OrderPage({ id }: { id: string }) {
     void load();
   }, [load]);
 
-  /** Serverga amal yuboradi. done — muvaffaqiyat xabari (yoki javobga qarab [matn, xato?]). */
-  const run = async (key: string, a: string, body: Record<string, unknown>, done: string | ((o: Order) => [string, boolean?])) => {
+  /** Serverga amal yuboradi. done — muvaffaqiyat xabari. */
+  const run = async (key: string, a: string, body: Record<string, unknown>, done: string) => {
     if (!o) return false;
     setBusy(key);
     try {
@@ -341,10 +329,8 @@ export function OrderPage({ id }: { id: string }) {
       setO(r.order);
       if (r.couriers) setCouriers(r.couriers);
       emitOrder(r.order);
-      const [msg, bad] = typeof done === 'string' ? [done, false] : done(r.order);
-      if (bad) haptic.error();
-      else haptic.success();
-      toast(msg, bad ? { kind: 'error' } : undefined);
+      haptic.success();
+      toast(done);
       return true;
     } catch (e) {
       haptic.error();
@@ -390,9 +376,6 @@ export function OrderPage({ id }: { id: string }) {
       toast(adminError(e), { kind: 'error' });
     }
   };
-
-  const smsText = (x: Order): [string, boolean?] =>
-    x.sms?.ok ? ['SMS yuborildi'] : [`SMS yuborilmadi: ${x.sms?.error || "noma'lum xato"}`, true];
 
   return (
     <Page
@@ -496,28 +479,6 @@ export function OrderPage({ id }: { id: string }) {
             <button type="button" className="adm-mini-btn" onClick={() => openTgLink(`https://t.me/${o.customer.username}`)}>
               Yozish
             </button>
-          </div>
-        )}
-        {(o.sms || (sms?.enabled && o.status !== 'cancelled' && o.status !== 'pending_payment')) && (
-          <div className="adm-kv">
-            <Icon name="message" size={19} />
-            <span>
-              <b className={o.sms && !o.sms.ok ? 'adm-err' : ''}>{!o.sms ? 'SMS hali yuborilmagan' : o.sms.ok ? 'SMS yuborildi' : 'SMS yuborilmadi'}</b>
-              <small>
-                {!o.sms
-                  ? sms?.trigger === 'new'
-                    ? 'Buyurtma berilganda yuboriladi'
-                    : '«Qabul qilish» bosilganda yuboriladi'
-                  : o.sms.ok
-                    ? `${formatDate(o.sms.at, 'uz')} · ${prettyPhone(o.sms.phone)}${o.sms.status ? ` · ${SMS_STATUS[o.sms.status] || o.sms.status}` : ''}`
-                    : `${o.sms.error || ''} · ${formatDate(o.sms.at, 'uz')}`}
-              </small>
-            </span>
-            {sms?.connected && (
-              <button type="button" className="adm-mini-btn" disabled={busy === 'sms'} onClick={() => void run('sms', 'order.sms', {}, smsText)}>
-                {busy === 'sms' ? <Spinner size={16} /> : o.sms ? 'Qayta yuborish' : 'Yuborish'}
-              </button>
-            )}
           </div>
         )}
       </Card>
