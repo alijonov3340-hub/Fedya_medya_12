@@ -34,7 +34,7 @@ const FILTERS: { id: OrderFilter; label: string }[] = [
 export const StatusTag = ({ status }: { status: OrderStatus }) => <span className={`status status--${status}`}>{STATUS_TEXT[status].uz}</span>;
 
 /** Serverda viloyat nomi o'zbekcha saqlanadi */
-const regionName = (o: Order) => (o.delivery.method === 'city' ? 'Toshkent' : o.delivery.region || 'Viloyat');
+const regionName = (o: Order) => (o.delivery.method === 'city' ? 'Peshku' : o.delivery.region || 'Viloyat');
 
 const itemsCount = (o: Order) => o.items.reduce((n, i) => n + i.qty, 0);
 
@@ -293,7 +293,7 @@ export function OrderPage({ id }: { id: string }) {
         <div className="adm-kv">
           <Icon name={o.delivery.method === 'city' ? 'truck' : 'box'} size={19} />
           <span>
-            <b>{o.delivery.method === 'city' ? "Toshkent bo'ylab (kuryer)" : `Viloyatga pochta · ${regionName(o)}`}</b>
+            <b>{o.delivery.method === 'city' ? "Peshku tumani bo'ylab (kuryer)" : `Viloyatga pochta · ${regionName(o)}`}</b>
             <small>{o.delivery.address}</small>
           </span>
           <button

@@ -49,7 +49,7 @@ export function adminText(o: Order, shopName: string): string {
     `👤 <b>${esc(o.customer.name)}</b>`,
     `📞 ${esc(o.customer.phone)}`,
     o.delivery.method === 'city'
-      ? `🚚 Toshkent shahri — kuryer`
+      ? `🚚 Buxoro viloyati, Peshku tumani — kuryer`
       : `📮 Viloyat: <b>${esc(o.delivery.region || '')}</b> — pochta`,
     `📍 ${esc(o.delivery.address)}`,
     o.comment ? `💬 ${esc(o.comment)}` : null,

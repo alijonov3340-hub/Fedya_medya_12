@@ -1,5 +1,5 @@
 import { type ReactNode, useMemo, useState } from 'react';
-import { calcTotals, deliveryFee, formatSum, pick, REGIONS } from '../../shared/shop';
+import { calcTotals, deliveryFee, formatSum, pick, REGION_ORDER, REGIONS } from '../../shared/shop';
 import type { Order } from '../../shared/types';
 import { Icon } from '../components/Icons';
 import { ProductMedia } from '../components/Media';
@@ -319,7 +319,7 @@ export function Checkout() {
 
       <Sheet open={regionSheet} onClose={() => setRegionSheet(false)} title={t.choose_region}>
         <OptionList
-          options={REGIONS.map((r, i) => ({ value: i, label: pick(r, lang) }))}
+          options={REGION_ORDER.map((i) => ({ value: i, label: pick(REGIONS[i], lang) }))}
           value={region}
           onPick={(v) => {
             setRegion(v);

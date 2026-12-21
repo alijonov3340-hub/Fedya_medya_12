@@ -10,7 +10,7 @@ Egasi dasturchi emas — tushuntirishlar oddiy, qadamma-qadam bo'lsin. Egasi uch
 Erkaklar kiyimlari onlayn do'koni (Telegram Mini App), premium dizayn, yorug'/qorong'i mavzu.
 - **Mijoz qismi:** bosh sahifa (bannerlar, kategoriyalar, yangi/xit/aksiya), katalog, qidiruv, filtr va saralash,
   mahsulot sahifasi (rasmlar, rang/o'lcham, o'lchamlar jadvali, ulashish), sevimlilar, savat, promo-kod,
-  buyurtma formasi (Toshkent — kuryer, viloyatlar — pochta), to'lov: naqd yoki onlayn (Telegram Payments → Click/Payme),
+  buyurtma formasi (Buxoro viloyati, Peshku tumani — kuryer; boshqa viloyatlar va Toshkent shahri — pochta), to'lov: naqd yoki onlayn (Telegram Payments → Click/Payme),
   "Mening buyurtmalarim" va buyurtma holati.
 - **Admin panel (ilova ichida):** statistika va 7 kunlik grafik, buyurtmalar (holat o'zgartirish → mijozga bot xabari,
   to'langanini belgilash, ichki izoh), mahsulotlar (rasm yuklash, narx/chegirma, o'lcham, rang), kategoriyalar,

@@ -9,7 +9,7 @@ import { type BotState, loadSettings } from './data.js';
 import { appUrl, botToken, tg, webhookSecret } from './tg.js';
 import { pick } from '../../shared/shop.js';
 
-const SETUP_VERSION = 3;
+const SETUP_VERSION = 4;
 let checkedThisInstance = false;
 
 const tokenTag = () => crypto.createHash('sha256').update(botToken()).digest('hex').slice(0, 10);
@@ -88,15 +88,15 @@ export async function setupBot(d: Db | null, url: string, force: boolean) {
     const desc: Record<string, [string, string]> = {
       '': [
         `${shop} — ${tag('uz') || "erkaklar kiyimlari do'koni"}. Onlayn buyurtma va yetkazib berish.`,
-        `${shop} — ${tag('uz') || "erkaklar kiyimlari do'koni"}.\n\n🛍 Katalog, qulay qidiruv va filtrlar\n🚚 Toshkent bo'ylab yetkazib berish, viloyatlarga pochta\n💳 Onlayn yoki naqd to'lov\n\n«Start» ni bosing va do'konni oching!`,
+        `${shop} — ${tag('uz') || "erkaklar kiyimlari do'koni"}.\n\n🛍 Katalog, qulay qidiruv va filtrlar\n🚚 Peshku tumani bo'ylab kuryer, viloyatlarga pochta\n💳 Onlayn yoki naqd to'lov\n\n«Start» ni bosing va do'konni oching!`,
       ],
       ru: [
         `${shop} — ${tag('ru') || 'магазин мужской одежды'}. Онлайн-заказ и доставка.`,
-        `${shop} — ${tag('ru') || 'магазин мужской одежды'}.\n\n🛍 Каталог, удобный поиск и фильтры\n🚚 Доставка по Ташкенту, в регионы — почтой\n💳 Онлайн-оплата или наличными\n\nНажмите «Старт» и откройте магазин!`,
+        `${shop} — ${tag('ru') || 'магазин мужской одежды'}.\n\n🛍 Каталог, удобный поиск и фильтры\n🚚 Курьером по Пешкунскому району, в регионы — почтой\n💳 Онлайн-оплата или наличными\n\nНажмите «Старт» и откройте магазин!`,
       ],
       en: [
         `${shop} — ${tag('en') || 'menswear store'}. Order online with delivery.`,
-        `${shop} — ${tag('en') || 'menswear store'}.\n\n🛍 Catalog with search and filters\n🚚 Delivery across Tashkent, regions by post\n💳 Pay online or cash\n\nTap “Start” to open the store!`,
+        `${shop} — ${tag('en') || 'menswear store'}.\n\n🛍 Catalog with search and filters\n🚚 Courier in Peshku district, regions by post\n💳 Pay online or cash\n\nTap “Start” to open the store!`,
       ],
     };
     for (const [lang, [short, long]] of Object.entries(desc)) {

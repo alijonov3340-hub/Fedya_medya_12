@@ -28,7 +28,12 @@ export const REGIONS: L10n[] = [
   { uz: 'Sirdaryo', ru: 'Сырдарья', en: 'Syrdarya' },
   { uz: 'Xorazm', ru: 'Хорезм', en: 'Khorezm' },
   { uz: "Qoraqalpog'iston", ru: 'Каракалпакстан', en: 'Karakalpakstan' },
+  // Yangi hudud faqat oxiriga qo'shiladi: mijoz profilida tanlangan hudud indeks bilan saqlanadi
+  { uz: 'Toshkent shahri', ru: 'Ташкент', en: 'Tashkent city' },
 ];
+
+/** Ro'yxatda ko'rsatish tartibi (REGIONS indekslari): Toshkent shahri birinchi, qolganlari avvalgidek */
+export const REGION_ORDER: number[] = [REGIONS.length - 1, ...REGIONS.slice(0, -1).map((_, i) => i)];
 
 export const STATUS_TEXT: Record<OrderStatus, L10n> = {
   pending_payment: { uz: "To'lov kutilmoqda", ru: 'Ожидает оплаты', en: 'Awaiting payment' },

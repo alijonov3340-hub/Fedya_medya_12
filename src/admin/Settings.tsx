@@ -107,7 +107,7 @@ export function SettingsPage() {
           <L10nInput value={s.hours} onChange={(hours) => set({ hours })} maxLength={120} placeholder="Har kuni 9:00–21:00" />
         </Field>
         <Field label="Manzil" hint="Agar do'koningiz bo'lsa">
-          <L10nInput value={s.address} onChange={(address) => set({ address })} maxLength={200} placeholder="Toshkent, ..." />
+          <L10nInput value={s.address} onChange={(address) => set({ address })} maxLength={200} placeholder="Peshku tumani, ..." />
         </Field>
         <div className="adm-two">
           <Field label="Instagram">
@@ -120,7 +120,7 @@ export function SettingsPage() {
       </Card>
 
       <Card title="Yetkazib berish">
-        <DeliveryBlock title="Toshkent bo'ylab" hint="Kuryer orqali" value={s.delivery.city} defFee={25000} onChange={(city) => setDelivery({ city })} />
+        <DeliveryBlock title="Peshku tumani bo'ylab" hint="Buxoro viloyati · kuryer orqali" value={s.delivery.city} defFee={25000} onChange={(city) => setDelivery({ city })} />
         <DeliveryBlock title="Viloyatlarga" hint="Pochta orqali" value={s.delivery.region} defFee={40000} onChange={(region) => setDelivery({ region })} />
         <div className="adm-delivery">
           <SwitchRow

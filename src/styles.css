@@ -2262,6 +2262,7 @@ p {
   display: block;
   font-size: 14.5px;
   font-weight: 800;
+  text-wrap: balance;
 }
 
 .info-row small {
@@ -2843,6 +2844,7 @@ p {
   display: block;
   font-size: 15px;
   font-weight: 800;
+  text-wrap: balance;
 }
 
 .radio-main small {

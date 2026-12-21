@@ -48,7 +48,7 @@ Admin panel ilovaning ichida. Uni faqat adminlar ko'radi (siz — asosiy adminsi
 
 **Birinchi qilinadigan ishlar:**
 1. **Sozlamalar** — telefon raqam, ish vaqti, manzil, Instagram/Telegram, yetkazib berish narxlari
-   (Toshkent bo'ylab va viloyatlarga: "Kelishiladi", "Belgilangan" summa yoki "Bepul"),
+   (Peshku tumani bo'ylab — kuryer va viloyatlarga — pochta: "Kelishiladi", "Belgilangan" summa yoki "Bepul"),
    katta xaridda bepul yetkazish. Oxirida **Saqlash**.
 2. **Mahsulotlar** — do'konda namuna uchun 18 ta mahsulot bor. Ularni o'zingiznikiga almashtiring:
    mahsulotni bosing → rasm qo'shing (telefon galereyasidan), nom, narx, o'lchamlar, ranglar → **Saqlash**.
