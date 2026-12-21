@@ -220,6 +220,42 @@ export function seedProducts(now = Date.now()): Product[] {
   }));
 }
 
+/**
+ * Bepul rasmli bannerlar. Rasmlar Pexels'dan (Pexels litsenziyasi: tijoratda bepul, muallifni ko'rsatish
+ * shart emas), ilova bilan birga keladi — public/banners/. Manbalar ro'yxati — CLAUDE.md.
+ * Ishlayotgan do'konga bir marta qo'shiladi (api/_lib/db.ts, schema 4), yangi bazaga — seed orqali.
+ * Fayl nomidagi -v1: rasm almashtirilsa, nom ham o'zgarsin (brauzer keshi uchun).
+ */
+export const PHOTO_BANNERS: Banner[] = [
+  {
+    id: 'photo-new', sort: 20, active: true, theme: 'dark',
+    title: { uz: 'Yangi kelganlar', ru: 'Новинки', en: 'New arrivals' },
+    subtitle: { uz: "Mavsumning eng so'nggi modellari", ru: 'Самые свежие модели сезона', en: 'The latest pieces of the season' },
+    cta: { uz: "Ko'rish", ru: 'Смотреть', en: 'Explore' },
+    image: '/banners/new-arrivals-v1.jpg',
+    arts: [{ art: 'coat', color: '#8b8f95' }, { art: 'sweater', color: '#6b2333' }],
+    action: { type: 'collection', value: 'new' },
+  },
+  {
+    id: 'photo-shirts', sort: 30, active: true, theme: 'dark',
+    title: { uz: 'Klassik uslub', ru: 'Классика', en: 'Classic style' },
+    subtitle: { uz: "Ko'ylaklar — ish va bayramlar uchun", ru: 'Рубашки для работы и праздников', en: 'Shirts for work and special days' },
+    cta: { uz: 'Tanlash', ru: 'Выбрать', en: 'Shop now' },
+    image: '/banners/shirts-v1.jpg',
+    arts: [{ art: 'shirt', color: '#e9e6df' }, { art: 'pants', color: '#2b2d33' }],
+    action: { type: 'category', value: 'shirts' },
+  },
+  {
+    id: 'photo-acc', sort: 40, active: true, theme: 'dark',
+    title: { uz: 'Aksessuarlar', ru: 'Аксессуары', en: 'Accessories' },
+    subtitle: { uz: "Obrazni to'ldiruvchi detallar", ru: 'Детали, которые завершают образ', en: 'The details that finish the look' },
+    cta: { uz: "Ko'rish", ru: 'Смотреть', en: 'Explore' },
+    image: '/banners/accessories-v1.jpg',
+    arts: [{ art: 'belt', color: '#5a3b26' }, { art: 'cap', color: '#1f2023' }],
+    action: { type: 'category', value: 'acc' },
+  },
+];
+
 export const SEED_BANNERS: Banner[] = [
   {
     id: 'winter', sort: 10, active: true, theme: 'dark',
@@ -229,22 +265,7 @@ export const SEED_BANNERS: Banner[] = [
     arts: [{ art: 'puffer', color: '#1f2023' }, { art: 'hoodie', color: '#5d6443' }],
     action: { type: 'category', value: 'outer' },
   },
-  {
-    id: 'sale', sort: 20, active: true, theme: 'gold',
-    title: { uz: 'Chegirmalar', ru: 'Скидки', en: 'Sale' },
-    subtitle: { uz: 'Sevimli modellar — arzonroq narxda', ru: 'Любимые модели — по сниженной цене', en: 'Favourite pieces, lower prices' },
-    cta: { uz: "Ko'rish", ru: 'Смотреть', en: 'Shop now' },
-    arts: [{ art: 'puffer', color: '#1f2b46' }, { art: 'sneakers', color: '#f1f0ec' }],
-    action: { type: 'collection', value: 'sale' },
-  },
-  {
-    id: 'new', sort: 30, active: true, theme: 'light',
-    title: { uz: 'Yangi kelganlar', ru: 'Новинки', en: 'New arrivals' },
-    subtitle: { uz: "Mavsumning eng so'nggi modellari", ru: 'Самые свежие модели сезона', en: 'The latest pieces of the season' },
-    cta: { uz: "Ko'rish", ru: 'Смотреть', en: 'Explore' },
-    arts: [{ art: 'coat', color: '#8b8f95' }, { art: 'sweater', color: '#6b2333' }],
-    action: { type: 'collection', value: 'new' },
-  },
+  ...PHOTO_BANNERS,
 ];
 
 /** Namuna promo-kod — o'chirilgan holatda. Admin panelda yoqish mumkin. */

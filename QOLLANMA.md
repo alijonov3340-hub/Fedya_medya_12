@@ -59,6 +59,10 @@ Admin panel ilovaning ichida. Uni faqat adminlar ko'radi (siz — asosiy adminsi
    - *Chegirma:* "Chegirmadan oldingi narx" ga eski narxni yozing — do'konda eski narx chizilgan holda ko'rinadi.
    - *Tugagan mahsulot:* **⋯** → **"Tugadi deb belgilash"**.
 3. **Bannerlar** — bosh sahifadagi katta reklama kartalari (matn, rasm, rang, bosilganda nima ochilishi).
+   - Do'konda bepul rasmli 3 ta banner bor: **"Yangi kelganlar"**, **"Klassik uslub"** (ko'ylaklar) va **"Aksessuarlar"**.
+     Rasmlar Pexels saytidan, tijoratda bepul ishlatish mumkin. Bannerni bosib matnini o'zgartirish, o'z rasmingizni qo'yish,
+     **"Faol"** tugmasi bilan o'chirib qo'yish yoki strelkalar bilan tartibini almashtirish mumkin.
+     O'chirib tashlasangiz, qaytib chiqmaydi.
 4. **Kategoriyalar** — tartibini strelkalar bilan o'zgartirish, yangisini qo'shish.
 5. **Promo-kodlar** — masalan `QISH20` → 20% chegirma. Mijoz kodni savatda kiritadi.
    Muddat, eng kam summa va necha marta ishlatilishini belgilash mumkin.

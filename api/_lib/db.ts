@@ -4,7 +4,7 @@
  * Jadvallar birinchi so'rovda o'zi yaratiladi va boshlang'ich ma'lumotlar yoziladi.
  */
 import { neon } from '@neondatabase/serverless';
-import { DEFAULT_PRIVATE, DEFAULT_SETTINGS, SEED_BANNERS, SEED_CATEGORIES, SEED_PROMOS, seedProducts } from '../../shared/seed.js';
+import { DEFAULT_PRIVATE, DEFAULT_SETTINGS, PHOTO_BANNERS, SEED_BANNERS, SEED_CATEGORIES, SEED_PROMOS, seedProducts } from '../../shared/seed.js';
 import { HttpError } from './http.js';
 
 export type Row = Record<string, any>;
@@ -32,7 +32,7 @@ function create(): Db | null {
   };
 }
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 const DDL = [
   `create table if not exists kv (
@@ -69,7 +69,26 @@ const DDL = [
   `update orders set data = data - 'sms' where data->'sms' is not null`,
   // 3: saytdan (Telegram'siz) berilgan buyurtmalar — brauzer kaliti bo'yicha tez topish
   `create index if not exists orders_web_idx on orders ((data->>'web'), created_at desc) where data ? 'web'`,
+  // 4: bepul rasmli bannerlar — ishlayotgan do'konga bir marta qo'shiladi
+  photoBannersSql(),
 ];
+
+/**
+ * Rasmli bannerlarni (PHOTO_BANNERS) faqat bir marta qo'shadi: belgi — kv 'upgrade:photo-banners'.
+ * Egasi keyin ularni o'chirsa yoki o'zgartirsa, keyingi sxema yangilanishlarida qayta qo'shilmaydi.
+ * Yangi bazada (hali 'seeded' yo'q) qo'shmaydi — u yerda seed() ularni o'zi qo'shadi.
+ * Ma'lumotlar koddagi o'zgarmas qiymatlar (foydalanuvchi kiritgani emas), shuning uchun SQL ichiga yoziladi.
+ */
+function photoBannersSql() {
+  const lit = (v: string) => `'${v.replace(/'/g, "''")}'`;
+  const rows = PHOTO_BANNERS.map((b) => `(${lit(b.id)}, ${Number(b.sort)}, ${lit(JSON.stringify(b))}::jsonb)`).join(',\n       ');
+  return `with flag as (
+     insert into kv (key, value) values ('upgrade:photo-banners', 'true'::jsonb) on conflict do nothing returning 1)
+   insert into items (kind, id, sort, data)
+   select 'banner', v.id, v.sort, v.data from (values ${rows}) as v(id, sort, data)
+   where exists (select 1 from flag) and exists (select 1 from kv where key = 'seeded')
+   on conflict do nothing`;
+}
 
 async function seed(d: Db) {
   const done = await d.query(`select 1 from kv where key = 'seeded'`);

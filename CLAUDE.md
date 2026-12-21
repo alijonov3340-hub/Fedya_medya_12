@@ -44,7 +44,8 @@ Erkaklar kiyimlari onlayn do'koni (Telegram Mini App), premium dizayn, yorug'/qo
   - `bot.ts` — bot webhook'i (buyruqlar, to'lov `pre_checkout_query`/`successful_payment`, admin taklifi).
   - `setup.ts` — holat sahifasi va botni ulash: `https://<manzil>/api/setup` (JSON: `?format=json`).
   - `_lib/` — umumiy yordamchilar: `db.ts` (Neon Postgres, jadvallar o'zi yaratiladi: kv, items, orders, media;
-    `SCHEMA_VERSION` o'zgarsa DDL bir marta qayta ishlaydi — 3: saytdagi buyurtmalar indeksi `orders_web_idx`),
+    `SCHEMA_VERSION` o'zgarsa DDL bir marta qayta ishlaydi — 3: saytdagi buyurtmalar indeksi `orders_web_idx`;
+    4: rasmli bannerlar ishlayotgan do'konga bir marta qo'shiladi, belgi `kv` → `upgrade:photo-banners`),
     `tg.ts` (Bot API, webhook secret = sha256("webhook:"+BOT_TOKEN) ning birinchi 48 belgisi),
     `auth.ts` (Telegram foydalanuvchisi yoki saytdagi mijoz, IP xeshi, `w_` havola kodi), `pay.ts`,
     `notify.ts`, `media.ts` (rasmlar Vercel Blob'ga; Blob bo'lmasa yoki 15 s da javob bermasa — bazaga),
@@ -65,6 +66,18 @@ Erkaklar kiyimlari onlayn do'koni (Telegram Mini App), premium dizayn, yorug'/qo
 | `APP_URL` | (ixtiyoriy) ilova manzili; bo'lmasa production domeni ishlatiladi |
 
 Hech qachon tokenlarni kodga yoki git'ga yozmang — repozitoriy ochiq (public).
+
+## Banner rasmlari (`public/banners/`)
+Bepul rasmli bannerlar (`shared/seed.ts` → `PHOTO_BANNERS`) ilova bilan birga keladi, `/banners/<nom>-v1.jpg`
+(1600×940 JPEG, chap va pasti matn uchun biroz qoraytirilgan; `vercel.json` da 1 yillik kesh — rasm almashsa, nomini ham o'zgartiring).
+`safeUrl` (`api/_lib/clean.ts`) shu yo'llarni qabul qiladi, shuning uchun admin panelda saqlaganda rasm yo'qolmaydi.
+Litsenziya: [Pexels License](https://www.pexels.com/license/) — tijoratda bepul, muallifni ko'rsatish shart emas.
+Yuzi taniladigan odamlar va o'qiladigan brend belgilari yo'q rasmlar tanlangan.
+| Fayl | Manba |
+|---|---|
+| `new-arrivals-v1.jpg` | [Assorted Clothes Hanged on a Clothes Rack](https://www.pexels.com/photo/assorted-clothes-hanged-on-a-clothes-rack-6068952/) — cottonbro studio (ko'zgu, kesilgan) |
+| `shirts-v1.jpg` | [Unrecognizable Man Fastening Cuff Link of White Shirt](https://www.pexels.com/photo/unrecognizable-man-fastening-cuff-link-of-white-shirt-11350587/) — Faruk Tokluoğlu |
+| `accessories-v1.jpg` | [Brown Leather Brogue Shoes Beside Eyeglasses and Watch](https://www.pexels.com/photo/brown-leather-brogue-shoes-beside-eyeglasses-and-watch-1619655/) (kesilgan) |
 
 ## Lokal tekshirish
 ```bash
