@@ -161,16 +161,25 @@ export function OrderDetail({ id }: { id: string }) {
     if (alive.current) setChecking(false);
   };
 
-  const action = async (a: 'pay' | 'cash' | 'cancel') => {
+  const action = async (a: 'pay' | 'cash' | 'cancel' | 'received' | 'not_received') => {
     if (!o) return;
     if (a === 'cancel' && !(await confirmDialog(t.cancel_confirm, t.cancel_yes, true))) return;
+    if (a === 'received' && o.status === 'shipping' && !(await confirmDialog(t.receive_confirm, t.receive_confirm_yes))) return;
+    if (a === 'not_received' && !(await confirmDialog(t.not_received_confirm, t.not_received_yes, true))) return;
     setBusy(a);
     try {
       const r = await api<{ order?: Order; invoiceUrl?: string }>('/api/app?r=order-action', { body: { id: o.id, action: a } });
-      if (r.order) setO(r.order);
+      if (r.order) {
+        setO(r.order);
+        if (ordersCache) ordersCache = ordersCache.map((x) => (x.id === r.order!.id ? r.order! : x));
+      }
       if (a === 'cancel') {
         haptic.success();
         toast(t.cancelled_ok);
+      }
+      if (a === 'received' || a === 'not_received') {
+        haptic.success();
+        toast(a === 'received' ? t.received_ok : t.issue_sent);
       }
       if (a === 'cash') haptic.success();
       if (r.invoiceUrl) {
@@ -265,6 +274,63 @@ export function OrderDetail({ id }: { id: string }) {
         ) : (
           <Timeline o={o} />
         )}
+
+        {o.courier && (o.status === 'shipping' || o.status === 'delivered') && (
+          <div className="courier-box">
+            <span className="courier-icon">
+              <Icon name="truck" size={20} />
+            </span>
+            <span className="courier-main">
+              <small>{t.courier}</small>
+              <b>{o.courier.name || o.courier.phone}</b>
+              {o.courier.name && o.courier.phone && <span>{o.courier.phone}</span>}
+              {o.courier.note && <span className="courier-note">{o.courier.note}</span>}
+            </span>
+            {o.courier.phone && (
+              <a className="courier-call" href={`tel:${o.courier.phone.replace(/[^\d+]/g, '')}`} aria-label={t.call}>
+                <Icon name="phone" size={19} />
+              </a>
+            )}
+          </div>
+        )}
+
+        {o.received ? (
+          <p className="receipt-done">
+            <Icon name="check" size={16} stroke={2.6} />
+            <span>
+              {t.received_note} · {formatDate(o.received.at, lang)}
+            </span>
+          </p>
+        ) : o.status === 'shipping' ? (
+          <div className="receipt">
+            <p>{t.receive_wait}</p>
+            <Button block icon="check" loading={busy === 'received'} disabled={!!busy && busy !== 'received'} onClick={() => action('received')}>
+              {t.receive_got}
+            </Button>
+          </div>
+        ) : o.status === 'delivered' && o.receiveIssue ? (
+          <div className="receipt is-issue">
+            <p className="receipt-issue">
+              <Icon name="alert" size={18} />
+              <span>{t.issue_note}</span>
+            </p>
+            <Button block variant="secondary" icon="check" loading={busy === 'received'} disabled={!!busy && busy !== 'received'} onClick={() => action('received')}>
+              {t.receive_got}
+            </Button>
+          </div>
+        ) : o.status === 'delivered' ? (
+          <div className="receipt">
+            <b className="receipt-q">{t.receive_title}</b>
+            <div className="receipt-btns">
+              <Button size="md" icon="check" loading={busy === 'received'} disabled={!!busy && busy !== 'received'} onClick={() => action('received')}>
+                {t.receive_yes}
+              </Button>
+              <Button size="md" variant="secondary" loading={busy === 'not_received'} disabled={!!busy && busy !== 'not_received'} onClick={() => action('not_received')}>
+                {t.receive_no}
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </section>
 
       <section className="card">

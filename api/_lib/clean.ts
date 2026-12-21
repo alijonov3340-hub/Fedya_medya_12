@@ -3,7 +3,7 @@
  */
 import crypto from 'node:crypto';
 import { slug } from '../../shared/shop.js';
-import { ARTS, type Art, type Banner, type BannerAction, type Category, type Color, type Product, type ProductImage, type Promo } from '../../shared/types.js';
+import { ARTS, type Art, type Banner, type BannerAction, type Category, type Color, type Courier, type Product, type ProductImage, type Promo } from '../../shared/types.js';
 import type { StoredSettings } from './data.js';
 import { normCode } from './data.js';
 import { bool, HttpError, int, l10n, str } from './http.js';
@@ -166,4 +166,18 @@ export function cleanSettings(x: any, prev: StoredSettings): StoredSettings {
   };
   if (!out.delivery.city.enabled && !out.delivery.region.enabled) throw new HttpError(400, 'delivery_off');
   return out;
+}
+
+/** Yetkazib beruvchi: ism yoki telefon bo'lishi shart; hammasi bo'sh bo'lsa — null (olib tashlash). */
+export function cleanCourier(x: any): Courier | null {
+  if (!x || typeof x !== 'object') return null;
+  const name = str(x.name, 60);
+  const phone = str(x.phone, 30);
+  const note = str(x.note, 200);
+  if (!name && !phone) {
+    if (note) throw new HttpError(400, 'courier_name');
+    return null;
+  }
+  if (phone && phone.replace(/\D/g, '').length < 7) throw new HttpError(400, 'courier_phone');
+  return { name, phone, ...(note ? { note } : {}) };
 }

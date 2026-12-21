@@ -66,16 +66,36 @@ Admin panel ilovaning ichida. Uni faqat adminlar ko'radi (siz — asosiy adminsi
 
 1. Mijoz buyurtma bersa, bot sizga darhol **"🛍 Yangi buyurtma"** xabarini yuboradi
    (mahsulotlar, mijoz ismi, telefon, manzil).
-2. Admin panel → **Buyurtmalar** → buyurtmani oching:
+2. Admin panel → **Buyurtmalar** → buyurtmani oching (yoki bot xabaridagi **"⚙️ Panelda ochish"** tugmasini bosing):
    - **Qo'ng'iroq** — mijozga qo'ng'iroq qilish;
    - pastdagi katta tugma holatni o'zgartiradi: **Qabul qilish** → **Yo'lga chiqarish** → **Yetkazildi**;
-   - har o'zgarishda **mijozga Telegram orqali xabar boradi**;
+   - har o'zgarishda **mijozga Telegram orqali xabar boradi** (SMS ham — pastdagi «SMS xabarlar» bo'limiga qarang);
    - naqd to'lovda pulni olgach — **"To'landi deb belgilash"**;
    - **Ichki izoh** — o'zingiz uchun eslatma (mijoz ko'rmaydi);
    - kerak bo'lsa — **"Buyurtmani bekor qilish"**.
 3. Bosh sahifada (admin panel) bugungi, 7 va 30 kunlik savdo hamda eng ko'p sotilgan mahsulotlar ko'rinadi.
 
 Mijoz o'z buyurtmalarini ilovadagi **Profil → Mening buyurtmalarim** yoki botdagi `/orders` orqali kuzatadi.
+
+### Yetkazib beruvchi (kuryer) ma'lumoti
+- **"Yo'lga chiqarish"** ni bosganingizda oyna ochiladi: yetkazib beruvchining **ismi**, **telefon raqami**
+  va **izoh** (masalan, mashina rangi va raqami, qachon yetib borishi) yoziladi → **"Yo'lga chiqarish"**.
+- Mijoz bu ma'lumotni ilovada (qo'ng'iroq tugmasi bilan) va Telegram xabarida ko'radi.
+- Oldin yozilgan yetkazib beruvchilar **"Oldingilar"** ro'yxatida turadi — bir bosishda tanlanadi
+  (keraksizini **×** bilan o'chirasiz).
+- Shoshilinch bo'lsa — **"Ma'lumotsiz yo'lga chiqarish"**. Keyin buyurtma sahifasidagi
+  **«Yetkazib beruvchi» → "O'zgartirish"** orqali qo'shasiz yoki almashtirasiz
+  ("Mijozga yuborish" yoqilgan bo'lsa, mijozga yangi ma'lumot boradi).
+
+### Mijoz buyurtmani olganini tasdiqlaydi
+- Buyurtma yo'lga chiqqach, mijozga bot xabarida **"✅ Buyurtmani oldim"** tugmasi keladi
+  (ilovadagi buyurtma sahifasida ham bor). Mijoz bossa — buyurtma o'zi **"Yetkazildi"** bo'ladi
+  va sizga **"🤝 mijoz buyurtmani olganini tasdiqladi"** xabari keladi.
+- Siz o'zingiz **"Yetkazildi"** ni bossangiz, mijozdan so'raladi: **"Buyurtmani oldingizmi?" — "Ha, oldim" / "Olmadim"**.
+- Mijoz **"Olmadim"** desa — sizga darhol **⚠️ ogohlantirish** keladi, admin panel bosh sahifasida qizil
+  **"Mijoz buyurtmani olmaganini aytdi"** kartasi chiqadi (Buyurtmalar → **"Muammoli"** filtri).
+  Mijoz bilan bog'laning, masala hal bo'lgach buyurtma sahifasida **"Hal qilindi"** ni bosing.
+- Ro'yxatda tasdiqlangan buyurtmalar yashil **"Mijoz qabul qilganini tasdiqladi"** belgisi bilan ko'rinadi.
 
 ---
 
@@ -99,6 +119,40 @@ pul to'g'ridan-to'g'ri Click/Payme hisobingizga tushadi.
 
 ---
 
+## SMS xabarlar (Eskiz.uz)
+
+Buyurtma qabul qilinganda mijozning telefon raqamiga SMS boradi. SMS **Eskiz.uz** orqali yuboriladi —
+hisob va balans sizniki bo'ladi (SMS pullik, narxini Eskiz'dan bilasiz).
+
+1. **my.eskiz.uz** saytida ro'yxatdan o'ting.
+2. Eskiz bilan **shartnoma** tuzing va **balansni to'ldiring**. Shartnomagacha (test rejimida) Eskiz odatda faqat
+   o'zining test matnini («Bu Eskiz dan test») yuboradi — aniq shartlarni Eskiz'dan so'rang.
+3. **SMS matni tasdiqlanishi kerak.** O'zbekistonda SMS matni oldindan tekshiriladi (moderatsiya), Eskiz
+   faqat tasdiqlangan matnni yuboradi:
+   - Admin panel → **SMS xabarlar** → **«SMS matni»** — matnni ko'ring yoki o'zgartiring
+     (pastida mijoz telefonida qanday ko'rinishi va necha SMS bo'lishi yoziladi);
+   - **"Eskiz'ga yuborish"** tugmasi (hisob ulangandan keyin) yoki **"Nusxalash"** → Eskiz kabinetidagi
+     **SMS shablonlar** bo'limiga qo'ying;
+   - tasdiqlanganini **«Eskiz'dagi shablonlar»** ro'yxatida ko'rasiz (**Tasdiqlangan** belgisi).
+   - Maslahat: tayyor matn har buyurtmada bir xil (do'kon nomi va telefoni bilan) — shuning uchun bir marta tasdiqlatish yetarli.
+     `{raqam}`, `{summa}`, `{ism}` kabi o'zgaruvchilarni qo'shsangiz, har SMS matni boshqacha bo'ladi —
+     buni Eskiz bilan alohida kelishish kerak.
+4. Admin panel → **SMS xabarlar** → **«Eskiz hisobi»**: Eskiz **email** va **parolingizni** (yoki Eskiz kabinetidagi
+   **API kalitini**) **o'zingiz** kiriting → **"Tekshirish va saqlash"**. Parol saqlangach panelda ko'rinmaydi.
+   > ⚠️ Eskiz parolini hech kimga — **Claude'ga ham** — chatda yubormang. Faqat shu yerga o'zingiz kiriting.
+5. **«Sinov SMS»** — o'z raqamingizni yozing va **"Shu matn bilan"** ni bosing: SMS telefoningizga kelishi kerak.
+   Xato bo'lsa, Eskiz'ning javobi aynan ko'rsatiladi (masalan, matn tasdiqlanmagan yoki balans yetmaydi).
+6. **"SMS yuborishni yoqish"** ni yoqing va **qachon** yuborilishini tanlang:
+   - **Admin qabul qilganda** (tavsiya) — siz buyurtmada **"Qabul qilish"** ni bosganingizda;
+   - **Buyurtma berilganda** — mijoz buyurtma bergan zahoti (onlayn to'lovda — to'langach).
+   Oxirida **Saqlash**.
+
+Har buyurtma sahifasida (Mijoz bo'limida) SMS holati ko'rinadi: **yuborildi / yetkazildi** yoki xato sababi,
+kerak bo'lsa **"Qayta yuborish"**. SMS yuborilmasa, bot sizga ham xabar beradi.
+Faqat O'zbekiston raqamlariga (+998) SMS yuboriladi.
+
+---
+
 ## Yangi admin qo'shish (masalan, sotuvchi)
 
 1. Admin panel → **Adminlar** → **"Admin qo'shish"**.
@@ -116,6 +170,12 @@ Avval botga `/start` yozganingizni tekshiring (bot sizga yoza olishi uchun). Key
 **https://alif-market-rho.vercel.app/api/setup** ni oching — hamma qatorda ✅ bo'lishi kerak.
 Asosiy admin ID si Vercel → loyiha `alif-market` → **Settings** → **Environment Variables** → `ADMIN_CHAT_ID` da turadi.
 Telegram ID'ingizni bilish uchun botga `/id` yozing. O'zgartirsangiz: **Deployments** → oxirgi deploy → **⋯** → **Redeploy**.
+
+**Mijozga SMS bormayapti.**
+Admin panel → buyurtmani oching → **Mijoz** bo'limida SMS qatorida sabab yoziladi. Ko'p uchraydigan sabablar:
+matn Eskiz'da tasdiqlanmagan (SMS matni Eskiz'dagi tasdiqlangan shablon bilan **harfma-harf** bir xil bo'lishi kerak),
+balans tugagan yoki shartnoma hali tuzilmagan. **SMS xabarlar** bo'limida balans va shablonlar holatini ko'ring,
+**«Sinov SMS»** bilan tekshiring.
 
 **Mahsulot, narx, rasm, banner, telefon raqamni qanday o'zgartiraman?**
 Hammasi admin panelda (3-qadam). Kod o'zgartirish shart emas. O'zgarish darhol do'konda ko'rinadi.

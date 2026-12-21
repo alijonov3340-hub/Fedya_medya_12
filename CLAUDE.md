@@ -11,13 +11,20 @@ Erkaklar kiyimlari onlayn do'koni (Telegram Mini App), premium dizayn, yorug'/qo
 - **Mijoz qismi:** bosh sahifa (bannerlar, kategoriyalar, yangi/xit/aksiya), katalog, qidiruv, filtr va saralash,
   mahsulot sahifasi (rasmlar, rang/o'lcham, o'lchamlar jadvali, ulashish), sevimlilar, savat, promo-kod,
   buyurtma formasi (Buxoro viloyati, Peshku tumani — kuryer; boshqa viloyatlar va Toshkent shahri — pochta), to'lov: naqd yoki onlayn (Telegram Payments → Click/Payme),
-  "Mening buyurtmalarim" va buyurtma holati.
+  "Mening buyurtmalarim" va buyurtma holati, yetkazib beruvchi ma'lumoti (qo'ng'iroq tugmasi bilan),
+  "Buyurtmani oldim / Olmadim" tasdig'i (ilovada va bot tugmalarida).
 - **Admin panel (ilova ichida):** statistika va 7 kunlik grafik, buyurtmalar (holat o'zgartirish → mijozga bot xabari,
-  to'langanini belgilash, ichki izoh), mahsulotlar (rasm yuklash, narx/chegirma, o'lcham, rang), kategoriyalar,
-  bannerlar, promo-kodlar, do'kon sozlamalari va yetkazish narxlari, to'lov tokeni, adminlar (taklif havolasi), bot holati.
+  to'langanini belgilash, ichki izoh, yetkazib beruvchi — ism/telefon/izoh, "Muammoli" filtri va "Hal qilindi"),
+  mahsulotlar (rasm yuklash, narx/chegirma, o'lcham, rang), kategoriyalar, bannerlar, promo-kodlar,
+  do'kon sozlamalari va yetkazish narxlari, to'lov tokeni, SMS (Eskiz.uz: hisob, matn, sinov, shablonlar),
+  adminlar (taklif havolasi), bot holati.
   Kirish: Profil → "Boshqaruv paneli", yoki botga `/admin`, yoki `?admin=1`. Faqat adminlarga ko'rinadi.
 - **Bot:** `/start` (salomlashish + "Do'konni ochish"), `/orders`, `/help`, `/admin`, `/id` (chat ID).
   Yangi buyurtma adminlarga Telegram xabar bo'lib keladi, holat o'zgarsa mijozga xabar boradi.
+  Mijoz tugmalari: `r:<id>:y` (oldim) / `r:<id>:n` (olmadim) — admin tekshiruvidan oldin, faqat buyurtma egasi uchun.
+- **SMS:** buyurtma qabul qilinganda (yoki berilganda — sozlamaga ko'ra) mijozga Eskiz.uz orqali SMS.
+  Matn oldindan Eskiz'da tasdiqlanishi shart; standart matn faqat `{dokon}` va `{tel}` dan iborat (har buyurtmada bir xil).
+  Eskiz parolini egasi faqat admin panelga o'zi kiritadi — chatda so'ralmaydi, ilovaga qaytarilmaydi.
 
 ## Tuzilma
 - `shared/` — ilova va server birga ishlatadi: `types.ts` (turlar), `shop.ts` (narx formati, viloyatlar, holatlar,
@@ -27,13 +34,16 @@ Erkaklar kiyimlari onlayn do'koni (Telegram Mini App), premium dizayn, yorug'/qo
   `i18n.ts` (tarjimalar), `styles.css` (dizayn tizimi).
 - `api/` — Vercel funksiyalari:
   - `app.ts` — katalog, buyurtma berish (narx serverda qayta hisoblanadi, `initData` imzosi tekshiriladi), buyurtmalarim, promo-kod.
-  - `admin.ts` — admin API (`?a=stats|orders|order|catalog|admins`, POST `{a: ...}`), faqat adminlar uchun.
+  - `admin.ts` — admin API (`?a=stats|orders|order|catalog|admins|sms`, POST `{a: ...}`), faqat adminlar uchun.
   - `bot.ts` — bot webhook'i (buyruqlar, to'lov `pre_checkout_query`/`successful_payment`, admin taklifi).
   - `setup.ts` — holat sahifasi va botni ulash: `https://<manzil>/api/setup` (JSON: `?format=json`).
   - `_lib/` — umumiy yordamchilar: `db.ts` (Neon Postgres, jadvallar o'zi yaratiladi: kv, items, orders, media),
     `tg.ts` (Bot API, webhook secret = sha256("webhook:"+BOT_TOKEN) ning birinchi 48 belgisi), `auth.ts`, `pay.ts`,
     `notify.ts`, `media.ts` (rasmlar Vercel Blob'ga; Blob bo'lmasa yoki 15 s da javob bermasa — bazaga),
-    `diag.ts` (rasm yuklash diagnostikasi: soni va oxirgi xatolar, `/api/setup` da ko'rinadi), `setup.ts` (botni avtomatik sozlash).
+    `diag.ts` (rasm yuklash diagnostikasi: soni va oxirgi xatolar, `/api/setup` da ko'rinadi), `setup.ts` (botni avtomatik sozlash),
+    `flow.ts` (holat o'zgargach: admin xabarlari, mijoz xabari, SMS; yetkazib beruvchi; mijoz tasdig'i),
+    `sms.ts` (Eskiz API: login token `kv` da keshlanadi, 401 da qayta kirish; yetkazish hisoboti `/api/app?r=sms-cb` — HMAC imzoli).
+- `shared/sms.ts` — SMS matni: o'zgaruvchilar, belgilar/SMS soni (GSM-7 / UCS-2), telefonni `998XXXXXXXXX` ga keltirish.
 - Production'da bot har yangi deploydan keyingi birinchi so'rovda o'zi ulanadi (webhook, "Do'kon" menyu tugmasi,
   buyruqlar, tavsif). Preview deploylarda bot ulanmaydi.
 
@@ -47,6 +57,8 @@ Erkaklar kiyimlari onlayn do'koni (Telegram Mini App), premium dizayn, yorug'/qo
 | `ADMIN_IDS` | (ixtiyoriy) qo'shimcha adminlar ID lari; odatda admin panel orqali taklif havolasi bilan qo'shiladi |
 | `PAYMENT_PROVIDER_TOKEN` | (ixtiyoriy) Click/Payme tokeni; odatda admin panel → To'lov bo'limida kiritiladi |
 | `APP_URL` | (ixtiyoriy) ilova manzili; bo'lmasa production domeni ishlatiladi |
+| `ESKIZ_EMAIL`, `ESKIZ_PASSWORD` | (ixtiyoriy) Eskiz hisobi; odatda admin panel → SMS xabarlar bo'limida kiritiladi |
+| `ESKIZ_API` | (faqat lokal sinov) soxta Eskiz manzili, masalan `http://127.0.0.1:8097/api` |
 
 Hech qachon tokenlarni kodga yoki git'ga yozmang — repozitoriy ochiq (public).
 
@@ -57,7 +69,9 @@ npm run build        # tsc -b + vite build — xatosiz o'tishi shart
 npm run dev          # http://localhost:5173 — /api ham ishlaydi; DATABASE_URL bo'lmasa xotiradagi Postgres (PGlite)
 ```
 Bot bilan lokal sinash uchun: `BOT_TOKEN=... ADMIN_CHAT_ID=... npm run dev`
-(soxta Bot API uchun `TELEGRAM_API=http://127.0.0.1:8081`). Telegram'dan tashqarida ilova o'z tugmalarini chizadi.
+(soxta Bot API uchun `TELEGRAM_API=http://127.0.0.1:8081`, soxta Eskiz uchun `ESKIZ_API=...`).
+Telegram'dan tashqarida ilova o'z tugmalarini chizadi. Buyurtmani to'g'ridan-to'g'ri ochish: `/?o=<id>` (mijoz),
+`/?admin=1&ao=<id>` (admin panelda).
 
 ## Deploy tartibi (production)
 Vercel token proksi orqali beriladi; CLI ga `--token` sifatida haqiqiy token emas, istalgan soxta qiymat

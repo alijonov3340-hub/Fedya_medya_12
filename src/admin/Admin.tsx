@@ -17,6 +17,7 @@ import { type AdminNav, AdminNavCtx, type AdminPage, useAdminNav } from './nav';
 import { OrderPage, OrdersPage } from './Orders';
 import { ProductEditor, ProductsPage } from './Products';
 import { AdminsPage, BotPage, PaymentsPage, SettingsPage } from './Settings';
+import { SmsPage } from './Sms';
 
 type Entry = AdminPage & { key: number };
 let seq = 0;
@@ -49,6 +50,8 @@ function renderPage(p: AdminPage): ReactNode {
       return <AdminsPage />;
     case 'bot':
       return <BotPage />;
+    case 'sms':
+      return <SmsPage />;
   }
 }
 
@@ -59,10 +62,14 @@ function kpiParts(n: number): [string, string] {
   return m ? [m[1], `${m[2]} so'm`] : [c, "so'm"];
 }
 
-export default function AdminApp() {
+/** order — bot xabaridagi «Panelda ochish» tugmasidan: shu buyurtma sahifasi darhol ochiladi */
+export default function AdminApp({ order }: { order?: string }) {
   const data = useAdmin((s) => s.data);
   const error = useAdmin((s) => s.error);
-  const [stack, setStack] = useState<Entry[]>(() => [{ name: 'home', key: ++seq }]);
+  const [stack, setStack] = useState<Entry[]>(() => [
+    { name: 'home', key: ++seq },
+    ...(order ? [{ name: 'order' as const, id: order, key: ++seq }] : []),
+  ]);
   const [leaving, setLeaving] = useState<Entry[]>([]);
   const stackRef = useRef(stack);
 
@@ -300,6 +307,8 @@ function Dashboard() {
   const online = pay.hasToken && pay.onlineEnabled;
   const productsById = useMemo(() => new Map(data.products.map((p) => [p.id, p])), [data.products]);
   const newCount = stats?.newCount ?? 0;
+  const issueCount = stats?.issueCount ?? 0;
+  const sms = data.sms;
 
   return (
     <Page
@@ -320,6 +329,17 @@ function Dashboard() {
           <span>
             <b>Bot to'liq ulanmagan</b>
             <small>{bot?.error ? 'Ulashda xatolik bo\'ldi. Bosing va «Qayta ulash» tugmasini bosing.' : 'Buyurtmalar Telegram\'ga kelishi uchun botni ulang.'}</small>
+          </span>
+          <Icon name="chevron" size={18} />
+        </button>
+      )}
+
+      {issueCount > 0 && (
+        <button type="button" className="adm-alert is-danger" onClick={() => nav.push({ name: 'orders', filter: 'issues' })}>
+          <Icon name="alert" size={20} />
+          <span>
+            <b>{issueCount === 1 ? 'Mijoz buyurtmani olmaganini aytdi' : `${issueCount} ta mijoz buyurtmani olmaganini aytdi`}</b>
+            <small>Tezda bog'laning. Hal bo'lgach, buyurtmada «Hal qilindi» ni bosing.</small>
           </span>
           <Icon name="chevron" size={18} />
         </button>
@@ -392,6 +412,13 @@ function Dashboard() {
           sub={online ? (data.settings.payments.cash ? 'Naqd + onlayn' : 'Faqat onlayn') : 'Faqat naqd'}
           dot={online ? (pay.tokenKind === 'test' ? 'warn' : 'ok') : 'off'}
           onClick={() => nav.push({ name: 'payments' })}
+        />
+        <Tile
+          icon="message"
+          title="SMS xabarlar"
+          sub={sms.connected ? (sms.enabled ? 'Yoqilgan' : "O'chirilgan") : 'Ulanmagan'}
+          dot={sms.connected && sms.enabled ? 'ok' : 'off'}
+          onClick={() => nav.push({ name: 'sms' })}
         />
         <Tile icon="sliders" title="Sozlamalar" sub="Do'kon, yetkazish" onClick={() => nav.push({ name: 'settings' })} />
         <Tile icon="users" title="Adminlar" sub={`${data.adminCount} ta`} onClick={() => nav.push({ name: 'admins' })} />

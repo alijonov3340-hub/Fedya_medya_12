@@ -60,6 +60,7 @@ const P = {
   bot: <><path d="M12 8V4H8" /><rect x="4" y="8" width="16" height="12" rx="2.5" /><path d="M2 14h2M20 14h2M15 13v2M9 13v2" /></>,
   store: <><path d="M3 9.5 4.6 4a1.5 1.5 0 0 1 1.4-1h12a1.5 1.5 0 0 1 1.4 1L21 9.5" /><path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" /><path d="M5 11.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8.5" /><path d="M10 21v-4.5a2 2 0 0 1 4 0V21" /></>,
   upload: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m17 8-5-5-5 5" /><path d="M12 3v12" /></>,
+  message: <><path d="M21 15a2 2 0 0 1-2 2H7.8a2 2 0 0 0-1.4.6L3.7 20.3A.4.4 0 0 1 3 20V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /><path d="M8 8h8M8 12h5" /></>,
   wallet: <><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></>,
 } satisfies Record<string, ReactNode>;
 

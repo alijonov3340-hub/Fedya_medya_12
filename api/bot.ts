@@ -2,6 +2,7 @@
  * Telegram bot webhook'i.
  *  - /start (va havola orqali: p_<mahsulot>, o_<buyurtma>, adm_<taklif>), /orders, /help, /admin, /id
  *  - admin xabaridagi holat tugmalari (callback_query)
+ *  - mijoz xabaridagi "Buyurtmani oldim / Olmadim" tugmalari (r:<id>:y|n)
  *  - onlayn to'lov: pre_checkout_query va successful_payment
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node';
@@ -9,8 +10,9 @@ import { NEXT_STATUS, pick, STATUS_TEXT } from '../shared/shop.js';
 import type { Lang, Order } from '../shared/types.js';
 import { type Db, getDb, kvDel, kvGet, kvSet } from './_lib/db.js';
 import { type AdminEntry, dbAdmins, getOrder, isAdmin, loadSettings, setOrderPaid, setOrderStatus } from './_lib/data.js';
-import { body } from './_lib/http.js';
-import { adminKeyboard, adminTargets, notifyCustomer, refreshAdminMessages, sendAdminOrder, SHORT } from './_lib/notify.js';
+import { afterNewOrder, afterReceipt, afterStatus, confirmReceipt, reportNotReceived } from './_lib/flow.js';
+import { body, HttpError } from './_lib/http.js';
+import { adminKeyboard, adminTargets, customerKeyboard, notifyCustomer, refreshAdminMessages, SHORT, showReceiptResult } from './_lib/notify.js';
 import { appUrl, botToken, envAdminChats, esc, isHttps, tg, webhookSecret } from './_lib/tg.js';
 
 type OrderX = Order & { adminMsgs?: { chat: string; id: number }[] };
@@ -49,6 +51,19 @@ const TXT = {
     ru: 'Заказ изменился или отменён. Откройте приложение заново.',
     en: 'The order has changed or was cancelled. Please reopen the app.',
   },
+  receivedOk: { uz: 'Rahmat! Tasdiqlandi ✅', ru: 'Спасибо! Подтверждено ✅', en: 'Thank you! Confirmed ✅' },
+  issueOk: {
+    uz: "Xabaringiz yuborildi. Operatorimiz siz bilan bog'lanadi.",
+    ru: 'Сообщение отправлено. Наш оператор свяжется с вами.',
+    en: 'Reported. Our operator will contact you.',
+  },
+  already: { uz: 'Siz buni allaqachon tasdiqlagansiz ✅', ru: 'Вы уже подтвердили получение ✅', en: 'You have already confirmed it ✅' },
+  receiptNA: {
+    uz: 'Bu buyurtma uchun bu amal hozir mavjud emas.',
+    ru: 'Это действие сейчас недоступно для этого заказа.',
+    en: 'This action is not available for this order now.',
+  },
+  notYours: { uz: 'Bu tugma boshqa buyurtma uchun.', ru: 'Эта кнопка для другого заказа.', en: 'This button is for another order.' },
 };
 
 function greeting(lang: Lang, name: string, s: Awaited<ReturnType<typeof loadSettings>> | null) {
@@ -194,11 +209,43 @@ async function claimAdmin(d: Db, msg: Msg, code: string, url: string) {
   }).catch(() => {});
 }
 
+/** Mijoz: "Buyurtmani oldim" (y) yoki "Olmadim" (n). Faqat buyurtma egasi bosishi mumkin. */
+async function onReceipt(cq: any, req: VercelRequest, id: string, code: string, answer: (t: string, alert?: boolean) => Promise<unknown>) {
+  const d = await getDb();
+  const lang = langOf(cq.from?.language_code);
+  if (!d) return answer(pick(TXT.receiptNA, lang), true);
+  const o = await getOrder(d, id);
+  if (!o || o.userId !== cq.from.id) return answer(pick(TXT.notYours, lang), true);
+  const L = o.lang || lang;
+  const url = appUrl(req);
+  const chat = cq.message?.chat?.id as number | undefined;
+  const mid = cq.message?.message_id as number | undefined;
+  const s = await loadSettings(d);
+  try {
+    const r = code === 'n' ? await reportNotReceived(d, o, 'bot') : await confirmReceipt(d, o, 'bot');
+    await answer(code === 'n' ? pick(TXT.issueOk, L) : r.changed ? pick(TXT.receivedOk, L) : pick(TXT.already, L));
+    if (chat && mid) await showReceiptResult(chat, mid, r.order, url, s.stored.phone);
+    if (r.changed) await afterReceipt(d, r.order, code === 'n' ? 'issue' : 'received');
+  } catch (e) {
+    const code2 = e instanceof HttpError ? e.code : '';
+    await answer(code2 === 'already_received' ? pick(TXT.already, L) : pick(TXT.receiptNA, L), code2 !== 'already_received');
+    const fresh = await getOrder(d, id);
+    if (chat && mid && fresh) {
+      if (fresh.received) await showReceiptResult(chat, mid, fresh, url, s.stored.phone);
+      else {
+        await tg('editMessageReplyMarkup', { chat_id: chat, message_id: mid, reply_markup: { inline_keyboard: customerKeyboard(fresh, url) } }).catch(() => {});
+      }
+    }
+    if (!(e instanceof HttpError)) console.error('receipt', e);
+  }
+}
+
 async function onCallback(cq: any, req: VercelRequest) {
   const data = String(cq.data || '');
   const answer = (text: string, alert = false) =>
     tg('answerCallbackQuery', { callback_query_id: cq.id, text, show_alert: alert }).catch(() => {});
   const [kind, id, code] = data.split(':');
+  if (kind === 'r') return onReceipt(cq, req, id, code, answer);
   const chatId = cq.message?.chat?.id;
   const allowed = (await isAdmin(cq.from.id)) || envAdminChats().includes(String(chatId));
   if (!allowed) return answer("Ruxsat yo'q", true);
@@ -227,9 +274,9 @@ async function onCallback(cq: any, req: VercelRequest) {
     }
     const u = (await setOrderStatus(d, o.id, o.status, to, cq.from.id)) as OrderX | null;
     if (!u) return answer("Holat boshqa admin tomonidan o'zgartirildi");
-    await refreshAdminMessages({ ...u, adminMsgs: msgs }, s.stored.shopName);
-    await notifyCustomer(u, to, appUrl(req), s.stored.phone);
-    return answer(`✅ ${pick(STATUS_TEXT[to], 'uz')}`);
+    await answer(`✅ ${pick(STATUS_TEXT[to], 'uz')}`);
+    await afterStatus(d, { ...u, adminMsgs: msgs }, to, appUrl(req));
+    return;
   }
 
   if (kind === 'p') {
@@ -285,10 +332,10 @@ async function onPaid(msg: Msg, req: VercelRequest) {
         parse_mode: 'HTML',
       }).catch(() => {});
     }
-  } else {
-    await sendAdminOrder(d, u, s.stored.shopName);
+    await notifyCustomer(u, 'paid', appUrl(req), s.stored.phone);
+    return;
   }
-  await notifyCustomer(u, 'paid', appUrl(req), s.stored.phone);
+  await afterNewOrder(d, u, appUrl(req), 'paid');
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {

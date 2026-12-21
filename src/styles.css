@@ -516,7 +516,8 @@ p {
 
 /* ustun bo'lib joylashgan tugmalar balandligi qisqarib ketmasin */
 .bar-col > .btn,
-.stack > .btn {
+.stack > .btn,
+.receipt > .btn {
   flex: none;
 }
 
@@ -3252,6 +3253,141 @@ p {
 .order-detail .pad.stack {
   margin-top: 16px;
 }
+
+/* yetkazib beruvchi va mijoz tasdig'i */
+.courier-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+
+.courier-icon {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--violet-soft);
+  color: var(--violet);
+}
+
+.courier-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.courier-main small {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.courier-main b {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.courier-note {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.courier-call {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ok);
+  color: #fff;
+  transition: transform 0.16s var(--ease);
+}
+
+.courier-call:active {
+  transform: scale(0.92);
+}
+
+.receipt {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.receipt > p {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.receipt-q {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+/* ikki tugma: joy yetsa yonma-yon (teng), tor ekranda yoki uzun matnda — ustma-ust */
+.receipt-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.receipt-btns > .btn {
+  flex: 1 1 0;
+}
+
+.receipt > p.receipt-issue {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--warn-soft);
+  color: var(--text);
+}
+
+.receipt-issue svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--warn);
+}
+
+.receipt-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.receipt-done svg {
+  flex: none;
+}
+
 
 /* ---------------- profil ---------------- */
 

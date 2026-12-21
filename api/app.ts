@@ -4,10 +4,12 @@
  *   POST /api/app?r=order          — yangi buyurtma (naqd yoki onlayn)
  *   GET  /api/app?r=orders         — mening buyurtmalarim
  *   GET  /api/app?r=order&id=…     — bitta buyurtma
- *   POST /api/app?r=order-action   — bekor qilish / qayta to'lash / naqdga o'tkazish
+ *   POST /api/app?r=order-action   — bekor qilish / qayta to'lash / naqdga o'tkazish / "oldim" / "olmadim"
  *   POST /api/app?r=promo          — promo-kodni tekshirish
  *   GET  /api/app?r=me             — admin ekanini bilish
+ *   POST /api/app?r=sms-cb         — Eskiz SMS yetkazish hisoboti (imzolangan manzil)
  */
+import crypto from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { waitUntil } from '@vercel/functions';
 import { calcTotals, checkPromo, deliveryFee, REGIONS } from '../shared/shop.js';
@@ -16,27 +18,24 @@ import { getTgUser, requireUser } from './_lib/auth.js';
 import { type Db, getDb, requireDb } from './_lib/db.js';
 import {
   deleteOrder, getOrder, getProducts, getPromo, insertOrder, isAdmin, loadSettings, newOrderId, normCode, paymentToken,
-  publicCatalog, recentOrderCount, setOrderStatus, userOrders, usePromo,
+  publicCatalog, recentOrderCount, setOrderStatus, updateOrder, userOrders, usePromo,
 } from './_lib/data.js';
+import { afterNewOrder, afterReceipt, confirmReceipt, reportNotReceived } from './_lib/flow.js';
 import { body, handle, HttpError, method, noStore, q, str, text } from './_lib/http.js';
 import { readImage } from './_lib/media.js';
-import { adminTargets, notifyCustomer, refreshAdminMessages, sendAdminOrder } from './_lib/notify.js';
+import { adminTargets, refreshAdminMessages } from './_lib/notify.js';
 import { createInvoiceLink } from './_lib/pay.js';
 import { maybeSetupBot } from './_lib/setup.js';
+import { smsKey } from './_lib/sms.js';
 import { appUrl, esc, tg } from './_lib/tg.js';
 
 type Settings = Awaited<ReturnType<typeof loadSettings>>;
 
 /** Mijozga ko'rsatiladigan buyurtma (admin izohi va xizmat ma'lumotlarisiz). */
 const publicOrder = (o: Order) => {
-  const { note: _n, adminMsgs: _m, payment: _p, ...rest } = o as Order & { adminMsgs?: unknown };
+  const { note: _n, adminMsgs: _m, payment: _p, sms: _s, ...rest } = o as Order & { adminMsgs?: unknown };
   return rest;
 };
-
-async function afterNewOrder(d: Db, o: Order, s: Settings, url: string) {
-  await sendAdminOrder(d, o, s.stored.shopName).catch((e) => console.error('admin notify', e));
-  await notifyCustomer(o, 'new', url, s.stored.phone);
-}
 
 async function catalog(req: VercelRequest, res: VercelResponse) {
   method(req, 'GET');
@@ -151,7 +150,7 @@ async function createOrder(req: VercelRequest) {
      where items.kind = 'product' and items.id = s.id`,
     [[...sold.keys()], [...sold.values()]],
   ).catch((e) => console.warn('popularity', (e as Error).message));
-  if (order.payMethod === 'cash') waitUntil(afterNewOrder(d, order, s, appUrl(req)));
+  if (order.payMethod === 'cash') waitUntil(afterNewOrder(d, order, appUrl(req)).catch((e) => console.error('after order', e)));
   return { ok: true, order: publicOrder(order), invoiceUrl };
 }
 
@@ -213,10 +212,46 @@ async function orderAction(req: VercelRequest) {
     if (o.status !== 'pending_payment' || !s.pub.payments.cash) throw new HttpError(409, 'cannot_cash');
     const u = await setOrderStatus(d, o.id, 'pending_payment', 'new', user.id, { payMethod: 'cash' });
     if (!u) throw new HttpError(409, 'changed');
-    waitUntil(afterNewOrder(d, u, s, url));
+    waitUntil(afterNewOrder(d, u, url).catch((e) => console.error('after order', e)));
     return { ok: true, order: publicOrder(u) };
   }
+  if (b.action === 'received' || b.action === 'not_received') {
+    const r = b.action === 'received' ? await confirmReceipt(d, o, 'app') : await reportNotReceived(d, o, 'app');
+    if (r.changed) waitUntil(afterReceipt(d, r.order, b.action === 'received' ? 'received' : 'issue').catch((e) => console.error('receipt', e)));
+    return { ok: true, order: publicOrder(r.order) };
+  }
   throw new HttpError(400, 'action');
+}
+
+/** Eskiz SMS yetkazish hisoboti: faqat biz imzolagan manzil (o + k) qabul qilinadi. */
+async function smsCallback(req: VercelRequest, res: VercelResponse) {
+  noStore(res);
+  const id = str(q(req, 'o'), 20);
+  const k = Buffer.from(q(req, 'k'));
+  const want = Buffer.from(id ? smsKey(id) : '');
+  if (!id || k.length !== want.length || !crypto.timingSafeEqual(k, want)) throw new HttpError(403, 'forbidden');
+  // hisobot JSON yoki forma (x-www-form-urlencoded) ko'rinishida kelishi mumkin
+  let b: any = {};
+  const raw = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : req.body;
+  if (typeof raw === 'string' && raw.trim() && !raw.trim().startsWith('{')) b = Object.fromEntries(new URLSearchParams(raw));
+  else {
+    try {
+      b = body(req);
+    } catch {
+      /* bo'sh yoki noto'g'ri JSON */
+    }
+  }
+  const status = str(b?.status ?? q(req, 'status'), 20).toUpperCase();
+  const d = await requireDb();
+  const o = await getOrder(d, id);
+  if (o?.sms && /^[A-Z_]{3,20}$/.test(status) && o.sms.status !== status) {
+    const u = await updateOrder(d, id, { set: { sms: { ...o.sms, status, statusAt: new Date().toISOString() } } });
+    if (u) {
+      const s = await loadSettings(d);
+      waitUntil(refreshAdminMessages(u as Order & { adminMsgs?: { chat: string; id: number }[] }, s.stored.shopName).catch(() => {}));
+    }
+  }
+  return { ok: true };
 }
 
 async function promoCheck(req: VercelRequest) {
@@ -257,6 +292,7 @@ const routes: Record<string, (req: VercelRequest, res: VercelResponse) => Promis
   order: (req, res) => (req.method === 'POST' ? createOrder(req) : oneOrder(req, res)),
   orders: myOrders,
   'order-action': orderAction,
+  'sms-cb': smsCallback,
   promo: promoCheck,
   me,
   media,

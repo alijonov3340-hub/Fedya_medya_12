@@ -3,8 +3,9 @@
  */
 import crypto from 'node:crypto';
 import { DEFAULT_PRIVATE, DEFAULT_SETTINGS, SEED_BANNERS, SEED_CATEGORIES, seedProducts } from '../../shared/seed.js';
+import { DEFAULT_SMS } from '../../shared/sms.js';
 import type {
-  Banner, CatalogPayload, Category, Order, OrderHistory, OrderStatus, PrivateSettings, Product, Promo, PublicSettings,
+  Banner, CatalogPayload, Category, Order, OrderHistory, OrderStatus, PrivateSettings, Product, Promo, PublicSettings, SmsSettings,
 } from '../../shared/types.js';
 import { type Db, getDb, kvGet, kvSet } from './db.js';
 import { envAdminUsers } from './tg.js';
@@ -66,7 +67,11 @@ export async function loadSettings(d: Db) {
   );
   const m = Object.fromEntries(rows.map((r) => [r.key, r.value]));
   const stored = mergeSettings(m.settings);
-  const priv: PrivateSettings = { ...DEFAULT_PRIVATE, ...(m.private || {}) };
+  const priv: PrivateSettings & { sms: SmsSettings } = {
+    ...DEFAULT_PRIVATE,
+    ...(m.private || {}),
+    sms: { ...DEFAULT_SMS, ...(m.private?.sms || {}) },
+  };
   const bot: BotState | null = m.bot || null;
   return { stored, priv, bot, v: Number(m.catalog_v) || 0, pub: publicSettings(stored, priv, bot) };
 }
@@ -234,7 +239,10 @@ export async function recentOrderCount(d: Db, userId: number, minutes = 60): Pro
   return Number(r[0]?.n || 0);
 }
 
-export type OrderFilter = 'all' | 'new' | 'active' | 'delivered' | 'cancelled' | 'unpaid';
+export type OrderFilter = 'all' | 'new' | 'active' | 'delivered' | 'cancelled' | 'unpaid' | 'issues';
+
+/** Mijoz "olmadim" degan va hali hal qilinmagan buyurtmalar */
+const ISSUE_SQL = `status = 'delivered' and data->'receiveIssue' is not null and data->'received' is null`;
 
 export async function listOrders(
   d: Db,
@@ -252,6 +260,7 @@ export async function listOrders(
     case 'delivered': where.push(`status = 'delivered'`); break;
     case 'cancelled': where.push(`status = 'cancelled'`); break;
     case 'unpaid': where.push(`status = 'pending_payment'`); break;
+    case 'issues': where.push(ISSUE_SQL); break;
     default: where.push(`status <> 'pending_payment'`);
   }
   const q = (opts.q || '').trim();
@@ -314,6 +323,30 @@ export async function patchOrder(d: Db, id: string, patch: Record<string, unknow
   await d.query(`update orders set data = data || $2::jsonb, updated_at = now() where id = $1`, [id, JSON.stringify(patch)]);
 }
 
+/**
+ * Buyurtma ma'lumotini bitta so'rovda o'zgartiradi: kalitlarni qo'shadi (set), o'chiradi (unset),
+ * tarixga voqea yozadi (event). status berilsa — faqat buyurtma shu holatlardan birida bo'lsa o'zgaradi.
+ */
+export async function updateOrder(
+  d: Db,
+  id: string,
+  opts: { set?: Record<string, unknown>; unset?: string[]; event?: OrderHistory; status?: OrderStatus[] },
+): Promise<Order | null> {
+  const params: unknown[] = [id, JSON.stringify(opts.set || {}), opts.unset || [], opts.event ? JSON.stringify([opts.event]) : null];
+  if (opts.status) params.push(opts.status);
+  const r = await d.query<OrderRow>(
+    `update orders set
+        data = ((case when $4::jsonb is null then data
+                      else jsonb_set(data, '{history}', coalesce(data->'history', '[]'::jsonb) || $4::jsonb) end) - $3::text[])
+               || $2::jsonb || jsonb_build_object('updatedAt', to_jsonb(now())),
+        updated_at = now()
+     where id = $1${opts.status ? ' and status = any($5::text[])' : ''}
+     returning ${COLS}`,
+    params,
+  );
+  return r[0] ? rowToOrder(r[0]) : null;
+}
+
 export async function deleteOrder(d: Db, id: string) {
   await d.query(`delete from orders where id = $1`, [id]);
 }
@@ -349,7 +382,8 @@ export async function stats(d: Db) {
        count(*) filter (where created_at >= $3 and ${ok}) as month_n,
        coalesce(sum(total) filter (where created_at >= $3 and ${ok}), 0) as month_sum,
        count(*) filter (where status = 'new') as new_n,
-       count(*) filter (where status in ('confirmed', 'shipping')) as active_n
+       count(*) filter (where status in ('confirmed', 'shipping')) as active_n,
+       count(*) filter (where ${ISSUE_SQL}) as issue_n
      from orders`,
     [dayStart.toISOString(), weekStart.toISOString(), monthStart.toISOString()],
   );
@@ -376,6 +410,7 @@ export async function stats(d: Db) {
     month: { n: num('month_n'), sum: num('month_sum') },
     newCount: num('new_n'),
     activeCount: num('active_n'),
+    issueCount: num('issue_n'),
     series,
     top: top.map((t) => ({ id: t.id, qty: Number(t.qty) })),
   };

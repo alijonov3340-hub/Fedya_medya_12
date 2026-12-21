@@ -613,6 +613,14 @@
   color: var(--warn);
 }
 
+.adm-alert.is-danger {
+  background: var(--sale-soft);
+}
+
+.adm-alert.is-danger > svg:first-child {
+  color: var(--sale);
+}
+
 .adm-alert span,
 .adm-new-text {
   flex: 1;
@@ -1501,6 +1509,188 @@
   background: var(--warn);
 }
 
+.adm-hdot--courier {
+  background: var(--violet);
+}
+
+.adm-hdot--received,
+.adm-hdot--resolved {
+  background: var(--ok);
+}
+
+.adm-hdot--issue {
+  background: var(--sale);
+}
+
+/* ---------------- mijoz tasdig'i, yetkazib beruvchi, SMS ---------------- */
+
+.adm-err {
+  color: var(--sale) !important;
+}
+
+.adm-text--tight {
+  margin-bottom: 10px;
+}
+
+.adm-order-flag {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.adm-order-flag.is-ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.adm-order-flag.is-issue {
+  background: var(--sale-soft);
+  color: var(--sale);
+}
+
+.adm-receipt {
+  margin: 12px var(--gutter) 0;
+  padding: 14px;
+  border-radius: var(--r-lg);
+}
+
+.adm-receipt.is-ok {
+  background: var(--ok-soft);
+}
+
+.adm-receipt.is-issue {
+  background: var(--sale-soft);
+}
+
+.adm-receipt-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.adm-receipt-head > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.adm-receipt.is-ok .adm-receipt-head > svg {
+  color: var(--ok);
+}
+
+.adm-receipt.is-issue .adm-receipt-head > svg {
+  color: var(--sale);
+}
+
+.adm-receipt-head span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.adm-receipt-head b {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.adm-receipt-head small {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.adm-receipt > p {
+  margin: 10px 0 12px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.adm-receipt-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.adm-receipt-actions .btn {
+  width: 100%;
+  text-decoration: none;
+}
+
+.adm-recent {
+  margin: -4px 0 14px;
+}
+
+.adm-recent-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.adm-recent-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.adm-rchip {
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.adm-rchip.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.adm-rchip > button:first-child {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  padding: 7px 4px 7px 12px;
+  text-align: left;
+}
+
+.adm-rchip b {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 13.5px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-rchip small {
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.adm-rchip-x {
+  width: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+}
+
+.adm-rchip-x:active {
+  color: var(--sale);
+}
+
 /* ---------------- mahsulot tahrirlash ---------------- */
 
 .adm-photos {
@@ -1986,4 +2176,141 @@
 
 .adm-delivery .field {
   margin-top: 10px;
+}
+
+/* ---------------- SMS ---------------- */
+
+.adm-head-aside {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.adm-callout.is-ok {
+  background: var(--ok-soft);
+}
+
+.adm-callout.is-ok svg {
+  color: var(--ok);
+}
+
+.adm-var-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.adm-var {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 32px;
+}
+
+.adm-var small {
+  font-family: var(--font, inherit);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.adm-var:active {
+  transform: scale(0.96);
+}
+
+.adm-sms-preview {
+  position: relative;
+  margin-top: 14px;
+  padding: 12px 14px 10px;
+  border-radius: 18px 18px 18px 6px;
+  background: var(--surface-2);
+}
+
+.adm-sms-from {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+}
+
+.adm-sms-preview p {
+  font-size: 14.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.adm-sms-preview small {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.adm-match {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.adm-match.is-ok {
+  color: var(--ok);
+}
+
+/* ikki tugma: joy yetsa yonma-yon, bo'lmasa ustma-ust (matn kesilmaydi) */
+.adm-row-2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.adm-row-2 > .btn {
+  flex: 1 1 0;
+}
+
+.adm-tpls {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adm-tpls li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 0;
+}
+
+.adm-tpls li + li {
+  border-top: 1px solid var(--line);
+}
+
+.adm-tpls p {
+  font-size: 13.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.adm-loading--sm {
+  min-height: 60px;
 }

@@ -13,7 +13,7 @@ export type Route =
   | { name: 'orders' }
   | { name: 'order'; id: string }
   | { name: 'about' }
-  | { name: 'admin' };
+  | { name: 'admin'; order?: string };
 
 export type StackEntry = Route & { key: number };
 export interface CatalogPreset { category?: string; collection?: Collection; focus?: boolean; key: number }
