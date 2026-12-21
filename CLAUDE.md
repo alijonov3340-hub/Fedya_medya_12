@@ -47,7 +47,9 @@ Erkaklar kiyimlari onlayn do'koni (Telegram Mini App), premium dizayn, yorug'/qo
     `SCHEMA_VERSION` o'zgarsa DDL bir marta qayta ishlaydi — 3: saytdagi buyurtmalar indeksi `orders_web_idx`;
     4: rasmli bannerlar ishlayotgan do'konga bir marta qo'shiladi, belgi `kv` → `upgrade:photo-banners`;
     5: namuna mahsulotlarga rangli fotolar bir marta qo'yiladi — faqat rasmi yo'q va nomi (uz) seed'dagidek qolganlarga,
-    belgi `kv` → `upgrade:product-photos`),
+    belgi `kv` → `upgrade:product-photos`;
+    6: namunalarda har rang uchun foto — rasmlari hali aynan `PRODUCT_PHOTOS_V1` dagidek turganlarga bir marta
+    `PRODUCT_PHOTOS` qo'yiladi (mahsulotda yo'q rangning fotosi qo'shilmaydi), belgi `kv` → `upgrade:product-colors`),
     `tg.ts` (Bot API, webhook secret = sha256("webhook:"+BOT_TOKEN) ning birinchi 48 belgisi),
     `auth.ts` (Telegram foydalanuvchisi yoki saytdagi mijoz, IP xeshi, `w_` havola kodi), `pay.ts`,
     `notify.ts`, `media.ts` (rasmlar Vercel Blob'ga; Blob bo'lmasa yoki 15 s da javob bermasa — bazaga),
@@ -82,7 +84,12 @@ Yuzi taniladigan odamlar va o'qiladigan brend belgilari yo'q rasmlar tanlangan.
 | `accessories-v1.jpg` | [Brown Leather Brogue Shoes Beside Eyeglasses and Watch](https://www.pexels.com/photo/brown-leather-brogue-shoes-beside-eyeglasses-and-watch-1619655/) (kesilgan) |
 
 ## Mahsulot fotolari (`public/products/`)
-18 ta namuna mahsulotning rangli fotolari (`shared/seed.ts` → `PRODUCT_PHOTOS`) ilova bilan birga keladi:
+18 ta namuna mahsulotning rangli fotolari (`shared/seed.ts` → `PRODUCT_PHOTOS`) ilova bilan birga keladi — har rang uchun
+alohida foto (rang tanlansa, kiyim rangi ham o'zgaradi). Asl fotolar quyidagi jadvalda; qolgan ranglar ulardan kompyuterda
+qayta bo'yalgan (faqat kiyim, fon o'zgarmagan; LAB rang siljitish + niqob): `<mahsulot>-<rang>-v1.jpg`, masalan
+`coat-wool-grey`. Chino, jogger va shortik asl fotosida bir nechta rangli kiyim bor — ularda hamma kiyim bir rangga bo'yalgan.
+`PRODUCT_PHOTOS_V1` — birinchi navbat ro'yxati (schema 6 migratsiyasi uchun, o'zgartirmang); uning fayllari ham qoladi
+(eski buyurtmalar va egasi saqlab qolgan mahsulotlar ishlatadi). Fayllar:
 `/products/<nom>-v1.jpg` (1200×1500, mahsulot sahifasi) va `/products/<nom>-v1-s.jpg` (560×700, kartochkalar), 4:5 kesilgan.
 Fotoning `color` i bo'lsa — o'sha rang tanlanganda chiqadi; birinchi fotoning rangi kartochka va mahsulot sahifasida
 boshlang'ich rang bo'ladi (`src/components/Media.tsx` → `defaultColor`). Bot (`/start p_`) va to'lov (`createInvoiceLink`)

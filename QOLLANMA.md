@@ -59,9 +59,14 @@ Admin panel ilovaning ichida. Uni faqat adminlar ko'radi (siz — asosiy adminsi
    - *Chegirma:* "Chegirmadan oldingi narx" ga eski narxni yozing — do'konda eski narx chizilgan holda ko'rinadi.
    - *Tugagan mahsulot:* **⋯** → **"Tugadi deb belgilash"**.
    - *Namuna fotolar:* namuna mahsulotlarda Pexels saytidan olingan bepul rangli fotolar turibdi (tijoratda ishlatish mumkin).
-     Bu — faqat ko'rinish uchun: haqiqiy mahsulotingiz fotosini qo'yish yaxshiroq. Mahsulotni bosing → **Rasmlar** →
-     eski fotoni bosib **O'chirish**, keyin **"Rasm qo'shish"** → **Saqlash**. Siz yuklagan fotolar hech qachon almashtirilmaydi.
-     Sotmaydigan namuna mahsulotni **⋯** → **Yashirish** qiling.
+     Har rang uchun alohida foto bor: mijoz rangni tanlasa, kiyim ham o'sha rangda ko'rinadi. Asl fotodan boshqa ranglar
+     kompyuterda bo'yalgan, shuning uchun bu — faqat ko'rinish uchun: haqiqiy mahsulotingiz fotosini qo'yish yaxshiroq.
+     Mahsulotni bosing → **Rasmlar** → eski fotoni bosib **O'chirish**, keyin **"Rasm qo'shish"** → **Saqlash**.
+     Siz yuklagan fotolar hech qachon almashtirilmaydi. Sotmaydigan namuna mahsulotni **⋯** → **Yashirish** qiling.
+   - *Har rang uchun o'z fotosi (o'z mahsulotlaringizda):* har rangdagi kiyimni alohida suratga oling va hammasini
+     **"Rasm qo'shish"** bilan yuklang. Keyin har bir fotoni bosing → **"Qaysi rang uchun?"** → o'sha rangni tanlang →
+     **Saqlash**. Endi mijoz rangni bossa, o'sha rangdagi foto chiqadi. **"Barcha ranglar"** belgilangan foto har qanday
+     rangda ko'rinadi. Birinchi fotoning rangi — mahsulot ochilganda tanlangan turadigan rang (**"Asosiy rasm qilish"**).
 3. **Bannerlar** — bosh sahifadagi katta reklama kartalari (matn, rasm, rang, bosilganda nima ochilishi).
    - Do'konda bepul rasmli 3 ta banner bor: **"Yangi kelganlar"**, **"Klassik uslub"** (ko'ylaklar) va **"Aksessuarlar"**.
      Rasmlar Pexels saytidan, tijoratda bepul ishlatish mumkin. Bannerni bosib matnini o'zgartirish, o'z rasmingizni qo'yish,

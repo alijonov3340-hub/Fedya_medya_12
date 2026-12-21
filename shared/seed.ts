@@ -210,7 +210,7 @@ const RAW: P[] = [
  * Namuna mahsulotlarning rangli fotolari (Pexels litsenziyasi: tijoratda bepul, muallifni ko'rsatish shart emas).
  * Fayllar ilova bilan birga keladi — public/products/: katta (1200×1500) va kartochka uchun kichik (560×700).
  * Rangi ko'rsatilgan foto o'sha rang tanlanganda chiqadi; birinchi fotoning rangi — boshlang'ich rang.
- * Ishlayotgan do'konga bir marta qo'shiladi (api/_lib/db.ts, schema 5), faqat egasi rasm qo'ymagan namunalarga.
+ * Ishlayotgan do'konga bir marta qo'shiladi (api/_lib/db.ts, schema 5 va 6), faqat egasi rasmini o'zgartirmagan namunalarga.
  * Manbalar ro'yxati — CLAUDE.md. Fayl nomidagi -v1: foto almashtirilsa, nom ham o'zgarsin (brauzer keshi uchun).
  */
 const ph = (name: string, tone: string, color?: string): ProductImage => ({
@@ -220,7 +220,12 @@ const ph = (name: string, tone: string, color?: string): ProductImage => ({
   ...(color ? { color } : {}),
 });
 
-export const PRODUCT_PHOTOS: Record<string, ProductImage[]> = {
+/**
+ * Birinchi navbat (schema 5) fotolari — har mahsulotda 1–2 ta asl foto. O'ZGARTIRMANG: schema 6 migratsiyasi
+ * bazadagi rasmlar aynan shu ro'yxatga teng bo'lsa (egasi tegmagan bo'lsa) ularni PRODUCT_PHOTOS ga almashtiradi.
+ * Bu fayllar public/products/ da qoladi — eski buyurtmalar va egasi saqlab qolgan mahsulotlar ularni ishlatadi.
+ */
+export const PRODUCT_PHOTOS_V1: Record<string, ProductImage[]> = {
   'tee-oversize': [ph('tee-oversize-beige', '#e2ddd4', 'beige'), ph('tee-oversize-black', '#565656', 'black')],
   'tee-premium': [ph('tee-premium-grey', '#cdc1b8', 'grey')],
   'polo-classic': [ph('polo-classic-navy', '#282f38', 'navy')],
@@ -239,6 +244,77 @@ export const PRODUCT_PHOTOS: Record<string, ProductImage[]> = {
   'shoes-classic': [ph('shoes-classic-black', '#b7b7b7', 'black'), ph('shoes-classic-brown', '#64452f', 'brown')],
   'cap': [ph('cap-beige', '#9d9297', 'beige')],
   'belt': [ph('belt-black', '#535254', 'black')],
+};
+
+/**
+ * Hozirgi fotolar: mahsulotning HAR rangi uchun alohida foto. Asl fotodan boshqa ranglar kompyuterda qayta bo'yalgan
+ * (faqat kiyim, fon o'zgarmagan). Chino, jogger va shortik asl fotosida bir nechta rangli kiyim bor edi —
+ * ularda har rang uchun hamma kiyim bir xil rangga bo'yalgan foto.
+ */
+export const PRODUCT_PHOTOS: Record<string, ProductImage[]> = {
+  'tee-oversize': [
+    ph('tee-oversize-beige', '#e2ddd4', 'beige'),
+    ph('tee-oversize-black', '#565656', 'black'),
+    ph('tee-oversize-white', '#e2e1df', 'white'),
+  ],
+  'tee-premium': [
+    ph('tee-premium-grey', '#cdc1b8', 'grey'),
+    ph('tee-premium-navy', '#aba4a2', 'navy'),
+    ph('tee-premium-olive', '#bbb2a1', 'olive'),
+  ],
+  'polo-classic': [
+    ph('polo-classic-navy', '#282f38', 'navy'),
+    ph('polo-classic-white', '#d2cdc8', 'white'),
+    ph('polo-classic-olive', '#717353', 'olive'),
+  ],
+  'shirt-oxford': [ph('shirt-oxford-white', '#acbcc3', 'white'), ph('shirt-oxford-sky', '#9db0c2', 'sky')],
+  'shirt-linen': [
+    ph('shirt-linen-beige', '#cdc5c0', 'beige'),
+    ph('shirt-linen-beige-2', '#d2c8c3', 'beige'),
+    ph('shirt-linen-white', '#ccc5c1', 'white'),
+    ph('shirt-linen-white-2', '#cec7c3', 'white'),
+  ],
+  'hoodie-urban': [
+    ph('hoodie-urban-black', '#393539', 'black'),
+    ph('hoodie-urban-grey', '#94959a', 'grey'),
+    ph('hoodie-urban-olive', '#6e7156', 'olive'),
+  ],
+  'sweater-knit': [
+    ph('sweater-knit-brown', '#d2b9ac', 'brown'),
+    ph('sweater-knit-grey', '#cec6bf', 'grey'),
+    ph('sweater-knit-burgundy', '#c7afaa', 'burgundy'),
+  ],
+  'jacket-bomber': [ph('jacket-bomber-black', '#2f2c2d', 'black'), ph('jacket-bomber-olive', '#464736', 'olive')],
+  'puffer-winter': [
+    ph('puffer-winter-black', '#9e9e9e', 'black'),
+    ph('puffer-winter-black-2', '#777877', 'black'),
+    ph('puffer-winter-navy', '#a3a6af', 'navy'),
+    ph('puffer-winter-navy-2', '#707787', 'navy'),
+  ],
+  'coat-wool': [
+    ph('coat-wool-beige', '#73604c', 'beige'),
+    ph('coat-wool-grey', '#6f7072', 'grey'),
+    ph('coat-wool-black', '#303030', 'black'),
+  ],
+  'jeans-slim': [ph('jeans-slim-denim', '#9ea9b9', 'denim'), ph('jeans-slim-black', '#95959b', 'black')],
+  'pants-chino': [
+    ph('pants-chino-beige', '#ccb99c', 'beige'),
+    ph('pants-chino-navy', '#2c364e', 'navy'),
+    ph('pants-chino-olive', '#63694b', 'olive'),
+  ],
+  'joggers': [ph('joggers-black', '#2c2c2e', 'black'), ph('joggers-grey', '#8d9094', 'grey')],
+  'shorts': [
+    ph('shorts-beige', '#d6c4a8', 'beige'),
+    ph('shorts-navy', '#40485e', 'navy'),
+    ph('shorts-black', '#424244', 'black'),
+  ],
+  'sneakers-street': [
+    ph('sneakers-street-white', '#cac3bc', 'white'),
+    ph('sneakers-street-black', '#aaa6a2', 'black'),
+  ],
+  'shoes-classic': [ph('shoes-classic-black', '#b7b7b7', 'black'), ph('shoes-classic-brown', '#64452f', 'brown')],
+  'cap': [ph('cap-beige', '#9d9297', 'beige'), ph('cap-black', '#80787b', 'black'), ph('cap-navy', '#7f7980', 'navy')],
+  'belt': [ph('belt-black', '#535254', 'black'), ph('belt-brown', '#8f796b', 'brown')],
 };
 
 export function seedProducts(now = Date.now()): Product[] {

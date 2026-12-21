@@ -4,7 +4,17 @@
  * Jadvallar birinchi so'rovda o'zi yaratiladi va boshlang'ich ma'lumotlar yoziladi.
  */
 import { neon } from '@neondatabase/serverless';
-import { DEFAULT_PRIVATE, DEFAULT_SETTINGS, PHOTO_BANNERS, SEED_BANNERS, SEED_CATEGORIES, SEED_PROMOS, seedProducts } from '../../shared/seed.js';
+import {
+  DEFAULT_PRIVATE,
+  DEFAULT_SETTINGS,
+  PHOTO_BANNERS,
+  PRODUCT_PHOTOS,
+  PRODUCT_PHOTOS_V1,
+  SEED_BANNERS,
+  SEED_CATEGORIES,
+  SEED_PROMOS,
+  seedProducts,
+} from '../../shared/seed.js';
 import { HttpError } from './http.js';
 
 export type Row = Record<string, any>;
@@ -32,7 +42,7 @@ function create(): Db | null {
   };
 }
 
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 const DDL = [
   `create table if not exists kv (
@@ -73,6 +83,8 @@ const DDL = [
   photoBannersSql(),
   // 5: namuna mahsulotlarga rangli fotolar — bir marta, faqat egasi rasm qo'ymagan va nomini o'zgartirmaganlarga
   productPhotosSql(),
+  // 6: har rang uchun alohida foto — bir marta, faqat rasmlari hali schema 5 dagidek turgan namunalarga
+  productColorPhotosSql(),
 ];
 
 /**
@@ -111,6 +123,36 @@ function productPhotosSql() {
      and exists (select 1 from flag) and exists (select 1 from kv where key = 'seeded')
      and i.data->'name'->>'uz' = v.name
      and (case when jsonb_typeof(i.data->'images') = 'array' then jsonb_array_length(i.data->'images') = 0 else true end)`;
+}
+
+/**
+ * Namuna mahsulotlarda schema 5 fotolari (PRODUCT_PHOTOS_V1) turgan bo'lsa, ularni har rang uchun fotolarga
+ * (PRODUCT_PHOTOS) bir marta almashtiradi: belgi — kv 'upgrade:product-colors'.
+ * Faqat rasmlar ro'yxati aynan eski namunaga teng bo'lsa (egasi rasm qo'shmagan, o'chirmagan, rangini bog'lamagan).
+ * Mahsulotda endi yo'q ranglarning fotolari qo'shilmaydi (egasi rangni olib tashlagan bo'lishi mumkin).
+ * Yangi bazada seed() yangi fotolarni o'zi qo'yadi; schema 5 ham endi to'g'ridan-to'g'ri yangilarini qo'yadi.
+ */
+function productColorPhotosSql() {
+  const lit = (v: string) => `'${v.replace(/'/g, "''")}'`;
+  const rows = Object.entries(PRODUCT_PHOTOS_V1)
+    .filter(([id]) => PRODUCT_PHOTOS[id])
+    .map(([id, old]) => `(${lit(id)}, ${lit(JSON.stringify(old))}::jsonb, ${lit(JSON.stringify(PRODUCT_PHOTOS[id]))}::jsonb)`)
+    .join(',\n       ');
+  return `with flag as (
+     insert into kv (key, value) values ('upgrade:product-colors', 'true'::jsonb) on conflict do nothing returning 1),
+   v(id, old, images) as (values ${rows}),
+   n as (
+     select i.id, (
+       select jsonb_agg(x.e order by x.o) from jsonb_array_elements(v.images) with ordinality as x(e, o)
+       where x.e->>'color' is null
+          or exists (select 1 from jsonb_array_elements(case when jsonb_typeof(i.data->'colors') = 'array'
+                                                            then i.data->'colors' else '[]'::jsonb end) c
+                     where c->>'id' = x.e->>'color')) as images
+     from items i join v on i.kind = 'product' and i.id = v.id and i.data->'images' = v.old)
+   update items i set data = jsonb_set(i.data, '{images}', n.images), updated_at = now()
+   from n
+   where i.kind = 'product' and i.id = n.id and n.images is not null
+     and exists (select 1 from flag) and exists (select 1 from kv where key = 'seeded')`;
 }
 
 async function seed(d: Db) {
