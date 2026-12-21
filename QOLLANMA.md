@@ -1,98 +1,136 @@
-# Alif Market — ishga tushirish bo'yicha qo'llanma
+# Alif Market — egasi uchun qo'llanma
 
-Dasturlash bilish shart emas. Hammasi brauzer va Telegram orqali qilinadi, taxminan 10 daqiqa ketadi.
+Dasturlash bilish shart emas. Hamma ishlar Telegram va brauzer orqali qilinadi.
 
-Sizga kerak bo'ladi:
-- **Bot tokeni**: @BotFather bergan uzun kod (`9194…:AAH…`);
-- **Telegram ID'ingiz**: raqam (Claude chatda yozib bergan; yoki botga `/id` yozing). Buyurtmalar shu raqamga keladi;
-- GitHub akkaunti: kod shu yerda turibdi (`Fedya_medya_12` repozitoriysi).
+**Ilovangiz manzili:** https://alif-market-rho.vercel.app
+**Botingiz:** [@Aylankiyim_bot](https://t.me/Aylankiyim_bot)
 
----
-
-## 1-qadam. Ilovani Vercel'ga chiqarish
-
-1. **vercel.com** saytini oching va **Sign Up** (yoki **Log In**) ni bosing → **Continue with GitHub**.
-   Bepul **Hobby** tarifini tanlang.
-2. Kirgach, yuqori o'ng burchakdagi **Add New…** → **Project** ni bosing.
-3. **Import Git Repository** ro'yxatida `Fedya_medya_12` ni toping va yonidagi **Import** ni bosing.
-   - Agar ro'yxatda bo'lmasa: **Adjust GitHub App Permissions** ni bosing va shu repozitoriyga ruxsat bering.
-4. Ochilgan sahifada:
-   - **Project Name** maydoniga `alif-market` deb yozing.
-   - **Framework Preset**: `Vite` (o'zi tanlanadi, tegmang).
-   - **Environment Variables** bo'limini oching va ikkita qator qo'shing:
-
-     | Key (nomi) | Value (qiymati) |
-     |---|---|
-     | `BOT_TOKEN` | bot tokeningiz (to'liq, bo'sh joysiz) |
-     | `ADMIN_CHAT_ID` | Telegram ID'ingiz (faqat raqam) |
-
-     Har bir qatordan keyin **Add** ni bosing.
-5. **Deploy** tugmasini bosing va 1–2 daqiqa kuting.
-6. "Congratulations!" yozuvi chiqadi. **Continue to Dashboard** ni bosing.
-   **Domains** qismida ilovangiz manzili turadi, masalan **`https://alif-market.vercel.app`**.
-   Shu manzilni nusxalab oling.
-
-> Agar `alif-market` nomi band bo'lsa, Vercel boshqa manzil beradi (masalan `alif-market-abc.vercel.app`).
-> Keyingi qadamlarda **o'zingizning** manzilingizni ishlating.
+Ilova Vercel'ga joylangan va bot unga **avtomatik ulangan**: webhook, chap pastdagi **"Do'kon"** tugmasi,
+buyruqlar (`/start`, `/orders`, `/help`) va bot tavsifi allaqachon sozlangan.
+Sizga faqat 1–3-qadamlarni bir marta qilish qoldi.
 
 ---
 
-## 2-qadam. Botni ilovaga ulash (bitta havola bilan)
+## 1-qadam. Botni tekshirish (1 daqiqa)
 
-Brauzerda quyidagi manzilni oching. `MANZIL` va `TOKEN` o'rniga o'zingiznikini qo'ying:
+1. Telegram'da **t.me/Aylankiyim_bot** ni oching va **Start** (yoki `/start`) ni bosing.
+2. Bot salomlashadi va **"Do'konni ochish"** tugmasini yuboradi. Uni bosing — do'kon ochiladi.
+3. Chap pastda **"Do'kon"** tugmasi ham bor — u ham do'konni ochadi.
 
-```
-https://MANZIL/api/setup?token=TOKEN
-```
-
-Masalan: `https://alif-market.vercel.app/api/setup?token=9194358640:AAH...`
-
-Sahifada **"✅ Bot ulandi"** yozuvi chiqishi kerak. Bu havola botingizda quyidagilarni avtomatik sozlaydi:
-- chap pastdagi **"Do'kon"** menyu tugmasini (u ilovani ochadi);
-- **/start** buyrug'iga salomlashish xabari va **"Do'konni ochish"** tugmasini;
-- bot tavsifi va buyruqlar ro'yxatini.
+> **Bot javob bermasa:** brauzerda **https://alif-market-rho.vercel.app/api/setup** ni oching.
+> Bu sahifa botni qaytadan ulaydi va hammasi joyidaligini ko'rsatadi (✅ belgilar).
+> Tokenni hech qayerga yozish shart emas.
 
 ---
 
-## 3-qadam. Asosiy Mini App qilib belgilash (tavsiya etiladi)
+## 2-qadam. "Ochish" tugmasini yoqish — Asosiy Mini App (2 daqiqa, tavsiya etiladi)
 
-Shunda bot profilida katta **"Ochish / Open"** tugmasi paydo bo'ladi.
+Shunda bot profilida katta **"Ochish / Open"** tugmasi chiqadi va ulashilgan mahsulot havolalari
+to'g'ridan-to'g'ri ilovada ochiladi. Buni faqat siz qila olasiz:
 
 1. Telegram'da **@BotFather** ni oching va `/mybots` deb yozing.
 2. **@Aylankiyim_bot** ni tanlang.
 3. **Bot Settings** → **Configure Mini App** → **Enable Mini App** ni bosing.
-4. BotFather manzil so'raydi: ilova manzilingizni yuboring (masalan `https://alif-market.vercel.app`).
-
-> Agar 2-qadam ishlamasa, menyu tugmasini qo'lda shunday ulash mumkin:
-> @BotFather → `/mybots` → bot → **Bot Settings** → **Menu Button** → **Configure menu button** →
-> ilova manzilini yuboring → tugma nomini yozing (`Do'kon`).
+4. BotFather manzil so'raydi. Shuni yuboring:
+   ```
+   https://alif-market-rho.vercel.app
+   ```
+5. Tayyor. Tekshirish: botning profilini oching — "Ochish" tugmasi paydo bo'ladi.
 
 ---
 
-## 4-qadam. Tekshirish
+## 3-qadam. Admin panelga kirish
 
-1. Botingizni oching: **t.me/Aylankiyim_bot** → **/start**.
-2. **"Do'konni ochish"** tugmasini bosing. Katalog ochiladi.
-3. Biror mahsulotni savatga qo'shing → **Savat** → **Rasmiylashtirish** → formani to'ldiring → **Buyurtma berish**.
-4. Bir necha soniyada bot sizga **"🛍 Yangi buyurtma"** xabarini yuboradi. Unda mahsulotlar, mijoz ma'lumotlari va manzil bo'ladi.
+Admin panel ilovaning ichida. Uni faqat adminlar ko'radi (siz — asosiy adminsiz).
+
+- Do'konni oching → pastdagi **Profil** → **"Boshqaruv paneli"** kartasini bosing.
+- Yoki botga `/admin` deb yozing va tugmani bosing.
+
+**Birinchi qilinadigan ishlar:**
+1. **Sozlamalar** — telefon raqam, ish vaqti, manzil, Instagram/Telegram, yetkazib berish narxlari
+   (Toshkent bo'ylab va viloyatlarga: "Kelishiladi", "Belgilangan" summa yoki "Bepul"),
+   katta xaridda bepul yetkazish. Oxirida **Saqlash**.
+2. **Mahsulotlar** — do'konda namuna uchun 18 ta mahsulot bor. Ularni o'zingiznikiga almashtiring:
+   mahsulotni bosing → rasm qo'shing (telefon galereyasidan), nom, narx, o'lchamlar, ranglar → **Saqlash**.
+   Keraksizini **⋯** → **Yashirish** yoki **O'chirish** qiling. Yangisi uchun — **"Yangi mahsulot"**.
+   - *Chegirma:* "Chegirmadan oldingi narx" ga eski narxni yozing — do'konda eski narx chizilgan holda ko'rinadi.
+   - *Tugagan mahsulot:* **⋯** → **"Tugadi deb belgilash"**.
+3. **Bannerlar** — bosh sahifadagi katta reklama kartalari (matn, rasm, rang, bosilganda nima ochilishi).
+4. **Kategoriyalar** — tartibini strelkalar bilan o'zgartirish, yangisini qo'shish.
+5. **Promo-kodlar** — masalan `QISH20` → 20% chegirma. Mijoz kodni savatda kiritadi.
+   Muddat, eng kam summa va necha marta ishlatilishini belgilash mumkin.
+
+---
+
+## Buyurtmalar bilan ishlash
+
+1. Mijoz buyurtma bersa, bot sizga darhol **"🛍 Yangi buyurtma"** xabarini yuboradi
+   (mahsulotlar, mijoz ismi, telefon, manzil).
+2. Admin panel → **Buyurtmalar** → buyurtmani oching:
+   - **Qo'ng'iroq** — mijozga qo'ng'iroq qilish;
+   - pastdagi katta tugma holatni o'zgartiradi: **Qabul qilish** → **Yo'lga chiqarish** → **Yetkazildi**;
+   - har o'zgarishda **mijozga Telegram orqali xabar boradi**;
+   - naqd to'lovda pulni olgach — **"To'landi deb belgilash"**;
+   - **Ichki izoh** — o'zingiz uchun eslatma (mijoz ko'rmaydi);
+   - kerak bo'lsa — **"Buyurtmani bekor qilish"**.
+3. Bosh sahifada (admin panel) bugungi, 7 va 30 kunlik savdo hamda eng ko'p sotilgan mahsulotlar ko'rinadi.
+
+Mijoz o'z buyurtmalarini ilovadagi **Profil → Mening buyurtmalarim** yoki botdagi `/orders` orqali kuzatadi.
+
+---
+
+## Onlayn to'lovni ulash (Click / Payme)
+
+Hozir faqat **naqd to'lov** (qabul qilganda) yoqilgan. Onlayn to'lov Telegram ichida, karta orqali bo'ladi,
+pul to'g'ridan-to'g'ri Click/Payme hisobingizga tushadi.
+
+1. **@BotFather** → `/mybots` → **@Aylankiyim_bot** → **Payments**.
+2. **Click** yoki **Payme** ni tanlang. BotFather sizni to'lov tizimining botiga yo'naltiradi:
+   - avval **Test** rejimini ulang — sinov tokeni beriladi (`123456789:TEST:...` ko'rinishida);
+   - haqiqiy pul qabul qilish uchun **Live** rejim kerak — buning uchun Click/Payme bilan shartnoma
+     (merchant hisob) talab qilinadi; ularning boti nima qilishni aytib boradi.
+3. BotFather bergan tokenni nusxalang.
+4. Admin panel → **To'lov** → **"To'lov tokeni"** maydoniga qo'ying → **"Tokenni tekshirish va saqlash"**.
+5. **"Onlayn to'lovni yoqish"** ni yoqing. Endi mijozlar buyurtma berishda "Click / Payme" ni tanlay oladi.
+   To'langan buyurtma avtomatik **"To'langan"** bo'ladi.
+6. Test tokeni bilan sinab ko'ring (haqiqiy pul yechilmaydi). Keyin Live tokenni olib, xuddi shu joyga qo'ying.
+
+> Naqd to'lovni o'chirib, faqat onlayn qoldirish ham mumkin (To'lov bo'limida).
+
+---
+
+## Yangi admin qo'shish (masalan, sotuvchi)
+
+1. Admin panel → **Adminlar** → **"Admin qo'shish"**.
+2. Taklif havolasi chiqadi → **"Telegram orqali yuborish"** yoki **"Nusxalash"**.
+3. Yangi admin havolani ochib, botda **Start** ni bossa — admin bo'ladi: buyurtma xabarlarini oladi va panelga kira oladi.
+   - Havola **48 soat** amal qiladi va **faqat bir marta** ishlaydi.
+4. Adminni o'chirish: shu ro'yxatda uning yonidagi o'chirish tugmasi.
 
 ---
 
 ## Ko'p beriladigan savollar
 
-**Buyurtma kelmayapti.**
-Vercel → loyihangiz → **Settings** → **Environment Variables** bo'limini oching va `ADMIN_CHAT_ID` (Telegram ID'ingiz) hamda `BOT_TOKEN` to'g'ri yozilganini tekshiring.
-O'zgartirgan bo'lsangiz: **Deployments** → oxirgi deploy yonidagi **⋯** → **Redeploy**.
-Telegram ID'ingizni bilish uchun botga **/id** deb yozing.
+**Buyurtma xabari kelmayapti.**
+Avval botga `/start` yozganingizni tekshiring (bot sizga yoza olishi uchun). Keyin
+**https://alif-market-rho.vercel.app/api/setup** ni oching — hamma qatorda ✅ bo'lishi kerak.
+Asosiy admin ID si Vercel → loyiha `alif-market` → **Settings** → **Environment Variables** → `ADMIN_CHAT_ID` da turadi.
+Telegram ID'ingizni bilish uchun botga `/id` yozing. O'zgartirsangiz: **Deployments** → oxirgi deploy → **⋯** → **Redeploy**.
 
-**Buyurtmalar boshqa odamga (masalan, sotuvchiga) kelsin.**
-U odam botga **/start**, keyin **/id** yozsin. Chiqqan raqamni `ADMIN_CHAT_ID` ga qo'ying va **Redeploy** qiling.
-Guruhga kelishi uchun: botni guruhga qo'shing, guruh ID'sini (u `-100…` bilan boshlanadi) qo'ying.
+**Mahsulot, narx, rasm, banner, telefon raqamni qanday o'zgartiraman?**
+Hammasi admin panelda (3-qadam). Kod o'zgartirish shart emas. O'zgarish darhol do'konda ko'rinadi.
 
-**Mahsulot, narx yoki rasmni o'zgartirmoqchiman.**
-Barcha mahsulotlar bitta faylda: `shared/catalog.ts`. Claude'ga "falon mahsulotni qo'sh / narxini o'zgartir" deb yozsangiz kifoya.
-GitHub'ga yangi o'zgarish tushishi bilan Vercel ilovani o'zi yangilaydi.
+**Ma'lumotlar qayerda saqlanadi?**
+Mahsulotlar, buyurtmalar va sozlamalar — Neon ma'lumotlar bazasida, rasmlar — Vercel Blob'da.
+Ikkalasi ham Vercel → loyiha → **Storage** bo'limida ko'rinadi. Bepul tarif kichik do'kon uchun yetarli.
 
 **Bot tokeni begona qo'lga tushdi.**
-@BotFather → `/mybots` → bot → **API Token** → **Revoke current token**.
-Yangi tokenni Vercel'dagi `BOT_TOKEN` ga qo'ying → **Redeploy** → 2-qadamdagi havolani yangi token bilan qayta oching.
+1. @BotFather → `/mybots` → bot → **API Token** → **Revoke current token** — yangi token oling.
+2. Vercel → loyiha `alif-market` → **Settings** → **Environment Variables** → `BOT_TOKEN` → **Edit** → yangi tokenni qo'ying → **Save**.
+3. **Deployments** → oxirgi deploy → **⋯** → **Redeploy**.
+4. **https://alif-market-rho.vercel.app/api/setup** ni oching — bot yangi token bilan qayta ulanadi.
+   Onlayn to'lov ulangan bo'lsa, to'lov tokenini ham BotFather'dan qayta olib, admin panelga kiriting.
+
+**Ilova dizayni yoki imkoniyatlarini o'zgartirmoqchiman.**
+Claude'ga nima kerakligini yozing. U kodni o'zgartirib, qayta deploy qiladi.
+GitHub'dagi production branch'ga (`code/clever-ramanujan-087kpc`) tushgan har o'zgarish ham Vercel'da avtomatik chiqadi.

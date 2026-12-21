@@ -1,69 +1,31 @@
 /**
- * ALIF MARKET — MAHSULOTLAR KATALOGI
- * Mahsulot qo'shish, narxini o'zgartirish yoki o'chirish shu faylda qilinadi.
- * Bu fayl ham ilova, ham server (buyurtma narxini tekshirish) tomonidan ishlatiladi.
+ * Boshlang'ich ma'lumotlar: baza bo'sh bo'lsa, shular yoziladi.
+ * Keyin barcha o'zgarishlar admin paneldan qilinadi (bu fayl faqat birinchi ishga tushishda ishlatiladi).
  */
+import { COLOR_PRESETS } from './shop.js';
+import type { Banner, Category, Color, PrivateSettings, Product, Promo, PublicSettings, SizeChartId } from './types.js';
 
-export type Lang = 'uz' | 'ru' | 'en';
-export type L10n = Record<Lang, string>;
-
-export type Art =
-  | 'tshirt' | 'polo' | 'shirt' | 'hoodie' | 'sweater' | 'jacket' | 'puffer' | 'coat'
-  | 'jeans' | 'pants' | 'joggers' | 'shorts' | 'sneakers' | 'shoes' | 'cap' | 'belt';
-
-export interface Color { id: string; name: L10n; hex: string }
-export interface Category { id: string; name: L10n; emoji: string }
-export interface Product {
-  id: string;
-  category: string;
-  name: L10n;
-  description: L10n;
-  price: number;
-  oldPrice?: number;
-  sizes: string[];
-  colors: Color[];
-  art: Art;
-  badge?: 'new' | 'hit' | 'sale';
-  popularity: number;
-}
-
-export const SHOP = {
-  name: 'Alif Market',
-  phone: '+998 93 152 54 65',
-  phoneRaw: '+998931525465',
-  currency: { uz: "so'm", ru: 'сум', en: 'UZS' } as L10n,
-};
-
-const C = {
-  black: { id: 'black', name: { uz: 'Qora', ru: 'Чёрный', en: 'Black' }, hex: '#1f2023' },
-  white: { id: 'white', name: { uz: 'Oq', ru: 'Белый', en: 'White' }, hex: '#f1f0ec' },
-  beige: { id: 'beige', name: { uz: 'Bej', ru: 'Бежевый', en: 'Beige' }, hex: '#d4bf9f' },
-  navy: { id: 'navy', name: { uz: "To'q ko'k", ru: 'Тёмно-синий', en: 'Navy' }, hex: '#1f2b46' },
-  olive: { id: 'olive', name: { uz: 'Zaytun', ru: 'Оливковый', en: 'Olive' }, hex: '#5d6443' },
-  grey: { id: 'grey', name: { uz: 'Kulrang', ru: 'Серый', en: 'Grey' }, hex: '#8b8f95' },
-  brown: { id: 'brown', name: { uz: 'Jigarrang', ru: 'Коричневый', en: 'Brown' }, hex: '#6a4a34' },
-  denim: { id: 'denim', name: { uz: 'Jinsi ko\'k', ru: 'Деним', en: 'Denim' }, hex: '#3e5c82' },
-  sky: { id: 'sky', name: { uz: "Havorang", ru: 'Голубой', en: 'Light blue' }, hex: '#a9c0dc' },
-  burgundy: { id: 'burgundy', name: { uz: 'Bordo', ru: 'Бордовый', en: 'Burgundy' }, hex: '#6b2333' },
-} satisfies Record<string, Color>;
-
+const C = Object.fromEntries(COLOR_PRESETS.map((c) => [c.id, c])) as Record<string, Color>;
 const CLOTH = ['S', 'M', 'L', 'XL', 'XXL'];
 const WAIST = ['29', '30', '31', '32', '33', '34', '36'];
 const SHOE = ['39', '40', '41', '42', '43', '44', '45'];
 
-export const CATEGORIES: Category[] = [
-  { id: 'tshirts', emoji: '👕', name: { uz: 'Futbolkalar', ru: 'Футболки', en: 'T-shirts' } },
-  { id: 'shirts', emoji: '👔', name: { uz: "Ko'ylaklar", ru: 'Рубашки', en: 'Shirts' } },
-  { id: 'knit', emoji: '🧥', name: { uz: 'Hudi va sviter', ru: 'Худи и свитеры', en: 'Hoodies & knit' } },
-  { id: 'outer', emoji: '🧥', name: { uz: 'Ustki kiyim', ru: 'Верхняя одежда', en: 'Outerwear' } },
-  { id: 'pants', emoji: '👖', name: { uz: 'Shimlar', ru: 'Брюки', en: 'Trousers' } },
-  { id: 'shoes', emoji: '👟', name: { uz: 'Oyoq kiyim', ru: 'Обувь', en: 'Shoes' } },
-  { id: 'acc', emoji: '🧢', name: { uz: 'Aksessuarlar', ru: 'Аксессуары', en: 'Accessories' } },
+const RAW_CATEGORIES: Omit<Category, 'sort' | 'active'>[] = [
+  { id: 'tshirts', emoji: '👕', art: 'tshirt', name: { uz: 'Futbolkalar', ru: 'Футболки', en: 'T-shirts' } },
+  { id: 'shirts', emoji: '👔', art: 'shirt', name: { uz: "Ko'ylaklar", ru: 'Рубашки', en: 'Shirts' } },
+  { id: 'knit', emoji: '🧶', art: 'hoodie', name: { uz: 'Hudi va sviter', ru: 'Худи и свитеры', en: 'Hoodies & knit' } },
+  { id: 'outer', emoji: '🧥', art: 'puffer', name: { uz: 'Ustki kiyim', ru: 'Верхняя одежда', en: 'Outerwear' } },
+  { id: 'pants', emoji: '👖', art: 'jeans', name: { uz: 'Shimlar', ru: 'Брюки', en: 'Trousers' } },
+  { id: 'shoes', emoji: '👟', art: 'sneakers', name: { uz: 'Oyoq kiyim', ru: 'Обувь', en: 'Shoes' } },
+  { id: 'acc', emoji: '🧢', art: 'cap', name: { uz: 'Aksessuarlar', ru: 'Аксессуары', en: 'Accessories' } },
 ];
+export const SEED_CATEGORIES: Category[] = RAW_CATEGORIES.map((c, i) => ({ ...c, sort: (i + 1) * 10, active: true }));
 
-export const PRODUCTS: Product[] = [
+type P = Omit<Product, 'images' | 'inStock' | 'active' | 'sort' | 'createdAt' | 'sizeChart'> & { sizeChart?: SizeChartId; daysAgo: number };
+
+const RAW: P[] = [
   {
-    id: 'tee-oversize', category: 'tshirts', art: 'tshirt', badge: 'hit', popularity: 98,
+    id: 'tee-oversize', category: 'tshirts', art: 'tshirt', badge: 'hit', popularity: 98, daysAgo: 40,
     name: { uz: 'Oversize futbolka', ru: 'Футболка оверсайз', en: 'Oversize T-shirt' },
     description: {
       uz: "100% paxta, zich 220 g/m² mato. Erkin bichim, yelka tushgan. Yuvilganda shaklini yo'qotmaydi.",
@@ -73,7 +35,7 @@ export const PRODUCTS: Product[] = [
     price: 129000, sizes: CLOTH, colors: [C.black, C.white, C.beige],
   },
   {
-    id: 'tee-premium', category: 'tshirts', art: 'tshirt', popularity: 80,
+    id: 'tee-premium', category: 'tshirts', art: 'tshirt', popularity: 80, daysAgo: 60,
     name: { uz: 'Premium paxta futbolka', ru: 'Футболка из премиум-хлопка', en: 'Premium cotton tee' },
     description: {
       uz: 'Yumshoq penye paxta, klassik bichim. Har kuni kiyish uchun ideal asos.',
@@ -83,7 +45,7 @@ export const PRODUCTS: Product[] = [
     price: 149000, sizes: CLOTH, colors: [C.navy, C.grey, C.olive],
   },
   {
-    id: 'polo-classic', category: 'tshirts', art: 'polo', popularity: 85,
+    id: 'polo-classic', category: 'tshirts', art: 'polo', popularity: 85, daysAgo: 55,
     name: { uz: 'Klassik polo', ru: 'Классическое поло', en: 'Classic polo' },
     description: {
       uz: "Pike to'qima, nafas oladigan mato. Ofis va dam olish uchun birdek mos.",
@@ -93,7 +55,7 @@ export const PRODUCTS: Product[] = [
     price: 189000, sizes: CLOTH, colors: [C.navy, C.white, C.olive],
   },
   {
-    id: 'shirt-oxford', category: 'shirts', art: 'shirt', badge: 'hit', popularity: 90,
+    id: 'shirt-oxford', category: 'shirts', art: 'shirt', badge: 'hit', popularity: 90, daysAgo: 35,
     name: { uz: "Oxford ko'ylak", ru: 'Рубашка Oxford', en: 'Oxford shirt' },
     description: {
       uz: "Oxford matosidan klassik ko'ylak. Tugmali yoqa, slim bichim.",
@@ -103,7 +65,7 @@ export const PRODUCTS: Product[] = [
     price: 249000, sizes: CLOTH, colors: [C.white, C.sky],
   },
   {
-    id: 'shirt-linen', category: 'shirts', art: 'shirt', badge: 'new', popularity: 70,
+    id: 'shirt-linen', category: 'shirts', art: 'shirt', badge: 'new', popularity: 70, daysAgo: 6,
     name: { uz: "Zig'ir ko'ylak", ru: 'Льняная рубашка', en: 'Linen shirt' },
     description: {
       uz: "Tabiiy zig'ir matosi — issiq kunlarda yengil va salqin.",
@@ -113,7 +75,7 @@ export const PRODUCTS: Product[] = [
     price: 279000, sizes: CLOTH, colors: [C.beige, C.white],
   },
   {
-    id: 'hoodie-urban', category: 'knit', art: 'hoodie', badge: 'hit', popularity: 95,
+    id: 'hoodie-urban', category: 'knit', art: 'hoodie', badge: 'hit', popularity: 95, daysAgo: 25,
     name: { uz: 'Urban hudi', ru: 'Худи Urban', en: 'Urban hoodie' },
     description: {
       uz: "Ichi tukli futer, kenguru cho'ntak, ikki qavatli kapyushon.",
@@ -123,17 +85,17 @@ export const PRODUCTS: Product[] = [
     price: 329000, sizes: CLOTH, colors: [C.black, C.grey, C.olive],
   },
   {
-    id: 'sweater-knit', category: 'knit', art: 'sweater', badge: 'new', popularity: 66,
+    id: 'sweater-knit', category: 'knit', art: 'sweater', badge: 'new', popularity: 66, daysAgo: 4,
     name: { uz: "To'qilgan sviter", ru: 'Вязаный свитер', en: 'Knit sweater' },
     description: {
-      uz: "Yung aralash iliq sviter. Yumshoq, tanaga yoqimli.",
+      uz: 'Yung aralash iliq sviter. Yumshoq, tanaga yoqimli.',
       ru: 'Тёплый свитер из смесовой шерсти. Мягкий и приятный к телу.',
       en: 'Warm wool-blend sweater. Soft and comfortable.',
     },
     price: 299000, sizes: CLOTH, colors: [C.brown, C.grey, C.burgundy],
   },
   {
-    id: 'jacket-bomber', category: 'outer', art: 'jacket', badge: 'hit', popularity: 88,
+    id: 'jacket-bomber', category: 'outer', art: 'jacket', badge: 'hit', popularity: 88, daysAgo: 20,
     name: { uz: 'Bomber kurtka', ru: 'Куртка-бомбер', en: 'Bomber jacket' },
     description: {
       uz: "Suv o'tkazmaydigan mato, yengil uteplitel. Kuz-bahor mavsumi uchun.",
@@ -143,7 +105,7 @@ export const PRODUCTS: Product[] = [
     price: 549000, sizes: CLOTH, colors: [C.black, C.olive],
   },
   {
-    id: 'puffer-winter', category: 'outer', art: 'puffer', badge: 'sale', popularity: 92,
+    id: 'puffer-winter', category: 'outer', art: 'puffer', badge: 'sale', popularity: 92, daysAgo: 12,
     name: { uz: 'Qishki puxovik', ru: 'Зимний пуховик', en: 'Winter puffer' },
     description: {
       uz: "-20°C gacha issiq saqlaydi. Yengil, shamol o'tkazmaydi.",
@@ -153,17 +115,17 @@ export const PRODUCTS: Product[] = [
     price: 789000, oldPrice: 899000, sizes: CLOTH, colors: [C.black, C.navy],
   },
   {
-    id: 'coat-wool', category: 'outer', art: 'coat', popularity: 60,
+    id: 'coat-wool', category: 'outer', art: 'coat', badge: 'new', popularity: 60, daysAgo: 2,
     name: { uz: 'Yungli palto', ru: 'Шерстяное пальто', en: 'Wool coat' },
     description: {
-      uz: "Klassik uzun palto, 60% yung. Kostyum va kundalik kiyim bilan mos.",
+      uz: 'Klassik uzun palto, 60% yung. Kostyum va kundalik kiyim bilan mos.',
       ru: 'Классическое длинное пальто, 60% шерсть. Подходит к костюму и повседневному образу.',
       en: 'Classic long coat, 60% wool. Pairs with suits and casual wear.',
     },
     price: 1190000, sizes: CLOTH, colors: [C.grey, C.black, C.beige],
   },
   {
-    id: 'jeans-slim', category: 'pants', art: 'jeans', badge: 'hit', popularity: 94,
+    id: 'jeans-slim', category: 'pants', art: 'jeans', badge: 'hit', popularity: 94, daysAgo: 45, sizeChart: 'waist',
     name: { uz: 'Slim jinsi', ru: 'Джинсы slim', en: 'Slim jeans' },
     description: {
       uz: "Biroz cho'ziluvchan denim, qulay slim bichim.",
@@ -173,27 +135,27 @@ export const PRODUCTS: Product[] = [
     price: 349000, sizes: WAIST, colors: [C.denim, C.black],
   },
   {
-    id: 'pants-chino', category: 'pants', art: 'pants', popularity: 78,
+    id: 'pants-chino', category: 'pants', art: 'pants', popularity: 78, daysAgo: 50, sizeChart: 'waist',
     name: { uz: 'Chinos shim', ru: 'Брюки чинос', en: 'Chino trousers' },
     description: {
-      uz: "Paxta twill matosi. Ofis va kundalik uslub uchun universal.",
+      uz: 'Paxta twill matosi. Ofis va kundalik uslub uchun universal.',
       ru: 'Хлопковый твил. Универсальны для офиса и повседневного стиля.',
       en: 'Cotton twill. Versatile for office and everyday style.',
     },
     price: 289000, sizes: WAIST, colors: [C.beige, C.navy, C.olive],
   },
   {
-    id: 'joggers', category: 'pants', art: 'joggers', popularity: 74,
+    id: 'joggers', category: 'pants', art: 'joggers', popularity: 74, daysAgo: 30,
     name: { uz: 'Jogger shim', ru: 'Джоггеры', en: 'Joggers' },
     description: {
-      uz: "Rezinkali bel va manjet, sport va dam olish uchun qulay.",
+      uz: 'Rezinkali bel va manjet, sport va dam olish uchun qulay.',
       ru: 'Резинка на поясе и манжетах, удобны для спорта и отдыха.',
       en: 'Elastic waist and cuffs — comfy for sport and lounging.',
     },
     price: 239000, sizes: CLOTH, colors: [C.black, C.grey],
   },
   {
-    id: 'shorts', category: 'pants', art: 'shorts', popularity: 55,
+    id: 'shorts', category: 'pants', art: 'shorts', popularity: 55, daysAgo: 90,
     name: { uz: 'Yozgi shortik', ru: 'Летние шорты', en: 'Summer shorts' },
     description: {
       uz: "Yengil paxta shortik, yon cho'ntaklar bilan.",
@@ -203,7 +165,7 @@ export const PRODUCTS: Product[] = [
     price: 159000, sizes: CLOTH, colors: [C.beige, C.navy, C.black],
   },
   {
-    id: 'sneakers-street', category: 'shoes', art: 'sneakers', badge: 'hit', popularity: 97,
+    id: 'sneakers-street', category: 'shoes', art: 'sneakers', badge: 'hit', popularity: 97, daysAgo: 15, sizeChart: 'shoes',
     name: { uz: 'Street krossovka', ru: 'Кроссовки Street', en: 'Street sneakers' },
     description: {
       uz: "Yumshoq taglik, tabiiy charm ust qismi. Kun bo'yi qulay.",
@@ -213,17 +175,17 @@ export const PRODUCTS: Product[] = [
     price: 459000, sizes: SHOE, colors: [C.white, C.black],
   },
   {
-    id: 'shoes-classic', category: 'shoes', art: 'shoes', popularity: 62,
+    id: 'shoes-classic', category: 'shoes', art: 'shoes', popularity: 62, daysAgo: 70, sizeChart: 'shoes',
     name: { uz: 'Klassik tufli', ru: 'Классические туфли', en: 'Classic shoes' },
     description: {
-      uz: "Tabiiy charm, rasmiy tadbirlar va ofis uchun.",
+      uz: 'Tabiiy charm, rasmiy tadbirlar va ofis uchun.',
       ru: 'Натуральная кожа, для официальных мероприятий и офиса.',
       en: 'Genuine leather, for formal events and the office.',
     },
     price: 599000, sizes: SHOE, colors: [C.black, C.brown],
   },
   {
-    id: 'cap', category: 'acc', art: 'cap', badge: 'new', popularity: 58,
+    id: 'cap', category: 'acc', art: 'cap', badge: 'new', popularity: 58, daysAgo: 8, sizeChart: 'none',
     name: { uz: 'Beysbolka', ru: 'Бейсболка', en: 'Baseball cap' },
     description: {
       uz: "Paxta kepka, o'lchamni sozlash tasmasi bilan.",
@@ -233,7 +195,7 @@ export const PRODUCTS: Product[] = [
     price: 99000, sizes: ['One size'], colors: [C.black, C.beige, C.navy],
   },
   {
-    id: 'belt', category: 'acc', art: 'belt', popularity: 50,
+    id: 'belt', category: 'acc', art: 'belt', popularity: 50, daysAgo: 80, sizeChart: 'none',
     name: { uz: 'Charm kamar', ru: 'Кожаный ремень', en: 'Leather belt' },
     description: {
       uz: "Tabiiy charm, metall to'qa. Kengligi 3,5 sm.",
@@ -244,20 +206,74 @@ export const PRODUCTS: Product[] = [
   },
 ];
 
-export const REGIONS: L10n[] = [
-  { uz: 'Toshkent viloyati', ru: 'Ташкентская область', en: 'Tashkent region' },
-  { uz: 'Andijon', ru: 'Андижан', en: 'Andijan' },
-  { uz: "Farg'ona", ru: 'Фергана', en: 'Fergana' },
-  { uz: 'Namangan', ru: 'Наманган', en: 'Namangan' },
-  { uz: 'Samarqand', ru: 'Самарканд', en: 'Samarkand' },
-  { uz: 'Buxoro', ru: 'Бухара', en: 'Bukhara' },
-  { uz: 'Navoiy', ru: 'Навои', en: 'Navoi' },
-  { uz: 'Qashqadaryo', ru: 'Кашкадарья', en: 'Kashkadarya' },
-  { uz: 'Surxondaryo', ru: 'Сурхандарья', en: 'Surkhandarya' },
-  { uz: 'Jizzax', ru: 'Джизак', en: 'Jizzakh' },
-  { uz: 'Sirdaryo', ru: 'Сырдарья', en: 'Syrdarya' },
-  { uz: 'Xorazm', ru: 'Хорезм', en: 'Khorezm' },
-  { uz: "Qoraqalpog'iston", ru: 'Каракалпакстан', en: 'Karakalpakstan' },
+export function seedProducts(now = Date.now()): Product[] {
+  return RAW.map(({ daysAgo, sizeChart, ...p }, i) => ({
+    ...p,
+    oldPrice: p.oldPrice ?? null,
+    badge: p.badge ?? null,
+    images: [],
+    sizeChart: sizeChart ?? (p.category === 'shoes' ? 'shoes' : 'tops'),
+    inStock: true,
+    active: true,
+    sort: (i + 1) * 10,
+    createdAt: new Date(now - daysAgo * 86400e3).toISOString(),
+  }));
+}
+
+export const SEED_BANNERS: Banner[] = [
+  {
+    id: 'winter', sort: 10, active: true, theme: 'dark',
+    title: { uz: 'Qish 2026', ru: 'Зима 2026', en: 'Winter 2026' },
+    subtitle: { uz: 'Issiq va zamonaviy ustki kiyimlar', ru: 'Тёплая и стильная верхняя одежда', en: 'Warm, modern outerwear' },
+    cta: { uz: "Kolleksiyani ko'rish", ru: 'Смотреть коллекцию', en: 'Shop the collection' },
+    arts: [{ art: 'puffer', color: '#1f2023' }, { art: 'hoodie', color: '#5d6443' }],
+    action: { type: 'category', value: 'outer' },
+  },
+  {
+    id: 'sale', sort: 20, active: true, theme: 'gold',
+    title: { uz: 'Chegirmalar', ru: 'Скидки', en: 'Sale' },
+    subtitle: { uz: 'Sevimli modellar — arzonroq narxda', ru: 'Любимые модели — по сниженной цене', en: 'Favourite pieces, lower prices' },
+    cta: { uz: "Ko'rish", ru: 'Смотреть', en: 'Shop now' },
+    arts: [{ art: 'puffer', color: '#1f2b46' }, { art: 'sneakers', color: '#f1f0ec' }],
+    action: { type: 'collection', value: 'sale' },
+  },
+  {
+    id: 'new', sort: 30, active: true, theme: 'light',
+    title: { uz: 'Yangi kelganlar', ru: 'Новинки', en: 'New arrivals' },
+    subtitle: { uz: "Mavsumning eng so'nggi modellari", ru: 'Самые свежие модели сезона', en: 'The latest pieces of the season' },
+    cta: { uz: "Ko'rish", ru: 'Смотреть', en: 'Explore' },
+    arts: [{ art: 'coat', color: '#8b8f95' }, { art: 'sweater', color: '#6b2333' }],
+    action: { type: 'collection', value: 'new' },
+  },
 ];
 
-export const findProduct = (id: string) => PRODUCTS.find((p) => p.id === id);
+/** Namuna promo-kod — o'chirilgan holatda. Admin panelda yoqish mumkin. */
+export const SEED_PROMOS: Promo[] = [
+  {
+    code: 'ALIF10', type: 'percent', value: 10, minTotal: 300000, maxUses: null, used: 0,
+    expiresAt: null, active: false, note: 'Namuna: 300 000 so‘mdan yuqori xaridga 10% chegirma',
+  },
+];
+
+export const DEFAULT_SETTINGS: Omit<PublicSettings, 'bot' | 'payments'> & { payments: { cash: boolean } } = {
+  shopName: 'Alif Market',
+  tagline: { uz: "Erkaklar kiyimlari do'koni", ru: 'Магазин мужской одежды', en: 'Menswear store' },
+  phone: '+998 93 152 54 65',
+  about: {
+    uz: "Erkaklar uchun sifatli va zamonaviy kiyimlar. Har bir buyurtma operator tomonidan tasdiqlanadi.",
+    ru: 'Качественная и современная мужская одежда. Каждый заказ подтверждается оператором.',
+    en: 'Quality, modern menswear. Every order is confirmed by an operator.',
+  },
+  hours: { uz: '' },
+  address: { uz: '' },
+  instagram: '',
+  telegram: '',
+  delivery: {
+    city: { enabled: true, fee: null, eta: { uz: '' } },
+    region: { enabled: true, fee: null, eta: { uz: '' } },
+    freeFrom: null,
+  },
+  payments: { cash: true },
+};
+
+export const DEFAULT_PRIVATE: PrivateSettings = { paymentToken: '', onlineEnabled: true, onlineLabel: 'Click / Payme' };

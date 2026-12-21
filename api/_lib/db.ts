@@ -1,0 +1,142 @@
+/**
+ * Ma'lumotlar bazasi: Vercel'dagi Neon Postgres (DATABASE_URL).
+ * Lokal ishga tushirishda dev-server o'rniga PGlite (xotiradagi Postgres) beradi.
+ * Jadvallar birinchi so'rovda o'zi yaratiladi va boshlang'ich ma'lumotlar yoziladi.
+ */
+import { neon } from '@neondatabase/serverless';
+import { DEFAULT_PRIVATE, DEFAULT_SETTINGS, SEED_BANNERS, SEED_CATEGORIES, SEED_PROMOS, seedProducts } from '../../shared/seed.js';
+import { HttpError } from './http.js';
+
+export type Row = Record<string, any>;
+export interface Db {
+  query<T = Row>(text: string, params?: unknown[]): Promise<T[]>;
+  tx(queries: [string, unknown[]?][]): Promise<Row[][]>;
+}
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __LOCAL_DB__: Db | undefined;
+}
+
+export const dbUrl = () =>
+  (process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.NEON_DATABASE_URL || '').trim();
+
+function create(): Db | null {
+  if (globalThis.__LOCAL_DB__) return globalThis.__LOCAL_DB__;
+  const url = dbUrl();
+  if (!url) return null;
+  const sql = neon(url);
+  return {
+    query: <T,>(text: string, params: unknown[] = []) => sql.query(text, params) as unknown as Promise<T[]>,
+    tx: (qs) => sql.transaction(qs.map(([t, p]) => sql.query(t, p ?? []))) as unknown as Promise<Row[][]>,
+  };
+}
+
+const SCHEMA_VERSION = 1;
+
+const DDL = [
+  `create table if not exists kv (
+     key text primary key,
+     value jsonb not null,
+     updated_at timestamptz not null default now())`,
+  `create table if not exists items (
+     kind text not null,
+     id text not null,
+     sort int not null default 0,
+     data jsonb not null,
+     updated_at timestamptz not null default now(),
+     primary key (kind, id))`,
+  `create table if not exists orders (
+     id text primary key,
+     user_id bigint not null,
+     status text not null,
+     pay_method text not null,
+     paid boolean not null default false,
+     total bigint not null default 0,
+     data jsonb not null,
+     created_at timestamptz not null default now(),
+     updated_at timestamptz not null default now())`,
+  `create index if not exists orders_user_idx on orders (user_id, created_at desc)`,
+  `create index if not exists orders_created_idx on orders (created_at desc)`,
+  `create table if not exists media (
+     id text primary key,
+     mime text not null,
+     data text not null,
+     created_at timestamptz not null default now())`,
+];
+
+async function seed(d: Db) {
+  const done = await d.query(`select 1 from kv where key = 'seeded'`);
+  if (done.length) return;
+  const qs: [string, unknown[]?][] = [];
+  const item = (kind: string, id: string, sort: number, data: unknown) =>
+    qs.push([
+      `insert into items (kind, id, sort, data) values ($1, $2, $3, $4::jsonb) on conflict do nothing`,
+      [kind, id, sort, JSON.stringify(data)],
+    ]);
+  SEED_CATEGORIES.forEach((c) => item('category', c.id, c.sort, c));
+  seedProducts().forEach((p) => item('product', p.id, p.sort, p));
+  SEED_BANNERS.forEach((b) => item('banner', b.id, b.sort, b));
+  SEED_PROMOS.forEach((p, i) => item('promo', p.code, i * 10, p));
+  const kv = (key: string, value: unknown) =>
+    qs.push([`insert into kv (key, value) values ($1, $2::jsonb) on conflict do nothing`, [key, JSON.stringify(value)]]);
+  kv('settings', DEFAULT_SETTINGS);
+  kv('private', DEFAULT_PRIVATE);
+  kv('catalog_v', Date.now());
+  kv('seeded', true);
+  await d.tx(qs);
+}
+
+let ready: Promise<Db | null> | null = null;
+
+/** Baza ulanmagan bo'lsa null qaytaradi (ilova namunaviy katalog bilan ishlayveradi). */
+export function getDb(): Promise<Db | null> {
+  if (!ready) {
+    ready = (async () => {
+      const d = create();
+      if (!d) return null;
+      try {
+        const r = await d.query<{ value: unknown }>(`select value from kv where key = 'schema'`);
+        if (Number(r[0]?.value) === SCHEMA_VERSION) return d;
+      } catch {
+        /* jadval hali yo'q */
+      }
+      for (const s of DDL) await d.query(s);
+      await seed(d);
+      await d.query(
+        `insert into kv (key, value) values ('schema', $1::jsonb) on conflict (key) do update set value = excluded.value`,
+        [JSON.stringify(SCHEMA_VERSION)],
+      );
+      return d;
+    })().catch((e) => {
+      ready = null;
+      throw e;
+    });
+  }
+  return ready;
+}
+
+export async function requireDb(): Promise<Db> {
+  const d = await getDb();
+  if (!d) throw new HttpError(503, 'no_db');
+  return d;
+}
+
+/* ---------- kalit-qiymat (sozlamalar va h.k.) ---------- */
+
+export async function kvGet<T>(d: Db, key: string, fallback: T): Promise<T> {
+  const r = await d.query<{ value: T }>(`select value from kv where key = $1`, [key]);
+  return r.length ? (r[0].value as T) : fallback;
+}
+
+export async function kvSet(d: Db, key: string, value: unknown) {
+  await d.query(
+    `insert into kv (key, value, updated_at) values ($1, $2::jsonb, now())
+     on conflict (key) do update set value = excluded.value, updated_at = now()`,
+    [key, JSON.stringify(value)],
+  );
+}
+
+export async function kvDel(d: Db, key: string) {
+  await d.query(`delete from kv where key = $1`, [key]);
+}

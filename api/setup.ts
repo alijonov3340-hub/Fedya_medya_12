@@ -1,53 +1,82 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
-import crypto from 'node:crypto';
-import { ADMIN_CHAT_ID, BOT_TOKEN, tg, webhookSecret } from './_lib/telegram.js';
-
 /**
- * Botni ilovaga bir marta ulash: brauzerda oching
- *   https://<ilova-manzili>/api/setup?token=<BOT_TOKEN>
- * Webhook, menyu tugmasi, buyruqlar va bot tavsifini o'zi sozlaydi.
+ * Holat sahifasi va botni qayta ulash.
+ * Brauzerda oching: https://<manzil>/api/setup  — bot, baza, rasmlar ombori va to'lov holatini ko'rsatadi
+ * hamda botni shu manzilga ulaydi (webhook, menyu tugmasi, buyruqlar, tavsif).
+ * Natija JSON ko'rinishida kerak bo'lsa: /api/setup?format=json
  */
-const page = (ok: boolean, lines: string[]) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<body style="font:16px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;margin:40px auto;padding:0 20px">
-<h2>${ok ? '✅ Bot ulandi' : '⚠️ Xatolik'}</h2><ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul></body>`;
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { getDb, kvGet } from './_lib/db.js';
+import { type BotState, dbAdmins, loadSettings, paymentToken } from './_lib/data.js';
+import { blobEnabled } from './_lib/media.js';
+import { setupBot } from './_lib/setup.js';
+import { appUrl, botToken, envAdminChats, esc, tg } from './_lib/tg.js';
 
-const same = (a: string, b: string) => {
-  const x = crypto.createHash('sha256').update(a).digest();
-  const y = crypto.createHash('sha256').update(b).digest();
-  return crypto.timingSafeEqual(x, y);
-};
+const row = (ok: boolean | null, title: string, detail: string) =>
+  `<li><span class="i">${ok === null ? '•' : ok ? '✅' : '⚠️'}</span><div><b>${title}</b><br><small>${detail}</small></div></li>`;
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
-  if (!BOT_TOKEN) return res.status(500).send(page(false, ["Vercel'da <b>BOT_TOKEN</b> o'zgaruvchisi qo'shilmagan. Qo'shing va qayta deploy qiling (Redeploy)."]));
-  if (!same(String(req.query.token || '').trim(), BOT_TOKEN)) return res.status(403).send(page(false, ["Havoladagi token noto'g'ri. Manzil oxiriga bot tokenini to'liq qo'ying."]));
-
-  const host = (req.headers['x-forwarded-host'] as string) || req.headers.host;
-  const url = process.env.APP_URL || `https://${host}`;
-  const done: string[] = [];
+  const url = appUrl(req);
+  const out: Record<string, unknown> = { url };
+  let d = null;
   try {
-    await tg('setWebhook', { url: `${url}/api/bot`, secret_token: webhookSecret(), allowed_updates: ['message'], drop_pending_updates: true });
-    done.push(`Webhook: <code>${url}/api/bot</code>`);
-    await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: "Do'kon", web_app: { url } } });
-    done.push(`Menyu tugmasi "Do'kon" → <code>${url}</code>`);
-    for (const [lang, start, id] of [
-      ['', "Do'konni ochish", 'Telegram ID ni ko\'rish'],
-      ['ru', 'Открыть магазин', 'Узнать Telegram ID'],
-      ['en', 'Open the store', 'Show Telegram ID'],
-    ]) {
-      await tg('setMyCommands', { commands: [{ command: 'start', description: start }, { command: 'id', description: id }], ...(lang ? { language_code: lang } : {}) });
-    }
-    await tg('setMyShortDescription', { short_description: "Alif Market — erkaklar kiyimlari. Toshkent bo'ylab yetkazib berish, viloyatlarga pochta." }).catch(() => {});
-    await tg('setMyDescription', { description: "Alif Market — erkaklar kiyimlari do'koni.\n\n🚚 Toshkent bo'ylab yetkazib berish\n📮 Viloyatlarga pochta orqali\n\n«Start» ni bosing va katalogni oching!" }).catch(() => {});
-    done.push('Buyruqlar (/start, /id) va bot tavsifi');
+    d = await getDb();
+    out.db = !!d;
   } catch (e) {
-    return res.status(502).send(page(false, [...done, `Telegram xatosi: ${String((e as Error).message).replace(/</g, '&lt;')}`]));
+    out.db = false;
+    out.dbError = (e as Error).message;
   }
-  done.push(
-    ADMIN_CHAT_ID
-      ? `Buyurtmalar shu ID ga keladi: <code>${ADMIN_CHAT_ID}</code>`
-      : "⚠️ <b>ADMIN_CHAT_ID</b> hali qo'shilmagan — buyurtmalar sizga kelmaydi. Botga <b>/id</b> yozing, raqamni Vercel'ga qo'shing va Redeploy qiling.",
-  );
-  return res.status(200).send(page(true, done));
+  out.blob = blobEnabled();
+  out.botToken = !!botToken();
+  out.adminChats = envAdminChats().length;
+
+  let setup: Awaited<ReturnType<typeof setupBot>> | null = null;
+  if (botToken()) {
+    const st = d ? await kvGet<BotState | null>(d, 'bot', null) : null;
+    // tez-tez bosilsa Telegram cheklovlariga tushmaslik uchun: 20 soniyada bir marta
+    if (!st?.tryAt || Date.now() - st.tryAt > 20_000 || !d) setup = await setupBot(d, url, true);
+    out.setup = setup ? { ok: setup.ok, steps: setup.steps, error: 'error' in setup ? setup.error : undefined } : 'skipped';
+    try {
+      const w = await tg<{ url: string; pending_update_count: number; last_error_message?: string; last_error_date?: number }>('getWebhookInfo');
+      out.webhook = { url: w.url, pending: w.pending_update_count, lastError: w.last_error_message || null };
+    } catch (e) {
+      out.webhook = { error: (e as Error).message };
+    }
+  }
+  let bot: BotState | null = null;
+  if (d) {
+    const s = await loadSettings(d);
+    bot = s.bot;
+    const n = await d.query<{ n: unknown }>(`select count(*) as n from items where kind = 'product'`);
+    out.products = Number(n[0]?.n || 0);
+    out.payments = { online: s.pub.payments.online, token: !!paymentToken(s.priv), cash: s.pub.payments.cash };
+    out.admins = envAdminChats().length + (await dbAdmins(d)).length;
+    out.bot = bot ? { username: bot.username, mainApp: !!bot.mainApp } : null;
+  }
+
+  if (req.query.format === 'json') return res.status(200).json(out);
+
+  const w = out.webhook as { url?: string; lastError?: string | null; error?: string } | undefined;
+  const pay = out.payments as { online: boolean; token: boolean } | undefined;
+  const html = `<!doctype html><html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alif Market — holat</title>
+<style>
+body{font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f5f3ef;color:#121212}
+main{max-width:620px;margin:0 auto;padding:32px 20px}h1{font-size:24px;margin:0 0 4px}p{color:#57534e;margin:0 0 20px}
+ul{list-style:none;padding:0;margin:0;background:#fff;border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.06)}
+li{display:flex;gap:12px;padding:14px 18px;border-bottom:1px solid #eee}li:last-child{border:0}.i{font-size:18px}
+small{color:#77716a}code{background:#f1efe9;padding:1px 6px;border-radius:6px}
+@media(prefers-color-scheme:dark){body{background:#0d0d0e;color:#f4f1ea}ul{background:#161618}li{border-color:#222}code{background:#222}p,small{color:#a8a29a}}
+</style><main><h1>Alif Market — holat</h1><p>${esc(url)}</p><ul>
+${row(!!out.botToken, 'Bot tokeni', out.botToken ? 'Vercel sozlamalarida bor (BOT_TOKEN)' : "Yo'q — Vercel → Settings → Environment Variables → BOT_TOKEN qo'shing va Redeploy qiling")}
+${row(setup ? setup.ok : null, 'Botni ulash', setup ? (setup.ok ? setup.steps.map(esc).join('<br>') : esc(('error' in setup && setup.error) || 'xato')) : "Yaqinda bajarilgan — 20 soniyadan keyin qayta urinib ko'ring")}
+${row(w ? !w.error && !w.lastError && !!w.url : null, 'Webhook', w ? esc(w.error || (w.lastError ? `Oxirgi xato: ${w.lastError}` : w.url || "o'rnatilmagan")) : '—')}
+${row(bot ? !!bot.mainApp : null, 'Asosiy Mini App (BotFather)', bot?.mainApp ? 'Yoqilgan — mahsulot havolalari ilovani to‘g‘ridan-to‘g‘ri ochadi' : "Yoqilmagan: @BotFather → /mybots → bot → Bot Settings → Configure Mini App → Enable Mini App → manzilni yuboring")}
+${row(!!out.db, "Ma'lumotlar bazasi", out.db ? `Ulangan · mahsulotlar: ${out.products ?? 0}` : esc(String(out.dbError || 'Ulanmagan (DATABASE_URL yo‘q)')))}
+${row(!!out.blob, 'Rasmlar ombori', out.blob ? 'Vercel Blob ulangan' : 'Ulanmagan — rasmlar bazada saqlanadi')}
+${row(Number(out.admins || 0) > 0, 'Adminlar', `${out.admins ?? out.adminChats} ta`)}
+${row(pay ? pay.online : null, "Onlayn to'lov (Click/Payme)", pay?.online ? 'Yoqilgan' : pay?.token ? "Kalit bor, lekin o'chirilgan" : "Kalit qo'yilmagan — Admin panel → Sozlamalar → To'lov")}
+</ul></main></html>`;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  return res.status(200).send(html);
 }

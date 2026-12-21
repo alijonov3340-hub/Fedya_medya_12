@@ -1,61 +1,314 @@
+/**
+ * Telegram bot webhook'i.
+ *  - /start (va havola orqali: p_<mahsulot>, o_<buyurtma>, adm_<taklif>), /orders, /help, /admin, /id
+ *  - admin xabaridagi holat tugmalari (callback_query)
+ *  - onlayn to'lov: pre_checkout_query va successful_payment
+ */
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { SHOP } from '../shared/catalog.js';
-import { BOT_TOKEN, tg, webhookSecret } from './_lib/telegram.js';
+import { NEXT_STATUS, pick, STATUS_TEXT } from '../shared/shop.js';
+import type { Lang, Order } from '../shared/types.js';
+import { type Db, getDb, kvDel, kvGet, kvSet } from './_lib/db.js';
+import { type AdminEntry, dbAdmins, getOrder, isAdmin, loadSettings, setOrderPaid, setOrderStatus } from './_lib/data.js';
+import { body } from './_lib/http.js';
+import { adminKeyboard, adminTargets, notifyCustomer, refreshAdminMessages, sendAdminOrder, SHORT } from './_lib/notify.js';
+import { appUrl, botToken, envAdminChats, esc, isHttps, tg, webhookSecret } from './_lib/tg.js';
 
-const TEXT: Record<string, { hi: (n: string) => string; btn: string }> = {
-  uz: {
-    hi: (n) =>
-      `Assalomu alaykum, ${n}! 👋\n\n<b>${SHOP.name}</b> — erkaklar kiyimlari do'koniga xush kelibsiz.\n\n` +
-      `🚚 Toshkent bo'ylab yetkazib berish\n📮 Viloyatlarga pochta orqali\n\n` +
-      `Katalogni ochish uchun pastdagi tugmani bosing 👇\n📞 ${SHOP.phone}`,
-    btn: "🛍 Do'konni ochish",
+type OrderX = Order & { adminMsgs?: { chat: string; id: number }[] };
+type Msg = {
+  message_id: number;
+  chat: { id: number; type: string };
+  from?: { id: number; first_name?: string; last_name?: string; username?: string; language_code?: string };
+  text?: string;
+  successful_payment?: {
+    currency: string;
+    total_amount: number;
+    invoice_payload: string;
+    telegram_payment_charge_id: string;
+    provider_payment_charge_id: string;
+  };
+};
+
+const langOf = (code?: string): Lang => {
+  const c = String(code || '').slice(0, 2);
+  return c === 'ru' ? 'ru' : c === 'en' ? 'en' : 'uz';
+};
+
+const TXT = {
+  open: { uz: "🛍 Do'konni ochish", ru: '🛍 Открыть магазин', en: '🛍 Open the store' },
+  orders: { uz: '📦 Buyurtmalarim', ru: '📦 Мои заказы', en: '📦 My orders' },
+  view: { uz: "👀 Ko'rish", ru: '👀 Смотреть', en: '👀 View' },
+  admin: { uz: '⚙️ Admin panel', ru: '⚙️ Админ-панель', en: '⚙️ Admin panel' },
+  ordersText: {
+    uz: "Buyurtmalaringiz va ularning holatini ko'rish uchun tugmani bosing 👇",
+    ru: 'Нажмите кнопку, чтобы посмотреть свои заказы и их статус 👇',
+    en: 'Tap the button to see your orders and their status 👇',
   },
-  ru: {
-    hi: (n) =>
-      `Здравствуйте, ${n}! 👋\n\nДобро пожаловать в <b>${SHOP.name}</b> — магазин мужской одежды.\n\n` +
-      `🚚 Доставка по Ташкенту\n📮 В регионы — почтой\n\n` +
-      `Нажмите кнопку ниже, чтобы открыть каталог 👇\n📞 ${SHOP.phone}`,
-    btn: '🛍 Открыть магазин',
-  },
-  en: {
-    hi: (n) =>
-      `Hello, ${n}! 👋\n\nWelcome to <b>${SHOP.name}</b> — menswear store.\n\n` +
-      `🚚 Delivery across Tashkent\n📮 Regions — by post\n\n` +
-      `Tap the button below to open the catalog 👇\n📞 ${SHOP.phone}`,
-    btn: '🛍 Open the store',
+  notFound: { uz: 'Mahsulot topilmadi.', ru: 'Товар не найден.', en: 'Product not found.' },
+  payFail: {
+    uz: "Buyurtma o'zgargan yoki bekor qilingan. Ilovani qayta oching.",
+    ru: 'Заказ изменился или отменён. Откройте приложение заново.',
+    en: 'The order has changed or was cancelled. Please reopen the app.',
   },
 };
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function greeting(lang: Lang, name: string, s: Awaited<ReturnType<typeof loadSettings>> | null) {
+  const shop = s?.stored.shopName || 'Alif Market';
+  const tag = s ? pick(s.stored.tagline, lang) : '';
+  const city = s?.stored.delivery.city.enabled !== false;
+  const region = s?.stored.delivery.region.enabled !== false;
+  const online = !!s?.pub.payments.online;
+  const L = {
+    uz: {
+      hi: `Assalomu alaykum, ${name}! 👋`,
+      intro: `<b>${esc(shop)}</b>${tag ? ` — ${esc(tag)}` : ''}ga xush kelibsiz.`,
+      d: [city && "🚚 Toshkent bo'ylab yetkazib berish", region && '📮 Viloyatlarga pochta orqali'],
+      p: online ? `💳 ${esc(s?.pub.payments.onlineLabel || 'Click / Payme')} yoki naqd to'lov` : "💵 To'lov — mahsulotni qabul qilganda",
+      end: "Do'konni ochish uchun pastdagi tugmani bosing 👇",
+    },
+    ru: {
+      hi: `Здравствуйте, ${name}! 👋`,
+      intro: `Добро пожаловать в <b>${esc(shop)}</b>${tag ? ` — ${esc(tag)}` : ''}.`,
+      d: [city && '🚚 Доставка по Ташкенту', region && '📮 В регионы — почтой'],
+      p: online ? `💳 Оплата ${esc(s?.pub.payments.onlineLabel || 'Click / Payme')} или наличными` : '💵 Оплата при получении',
+      end: 'Нажмите кнопку ниже, чтобы открыть магазин 👇',
+    },
+    en: {
+      hi: `Hello, ${name}! 👋`,
+      intro: `Welcome to <b>${esc(shop)}</b>${tag ? ` — ${esc(tag)}` : ''}.`,
+      d: [city && '🚚 Delivery across Tashkent', region && '📮 Regions — by post'],
+      p: online ? `💳 Pay with ${esc(s?.pub.payments.onlineLabel || 'Click / Payme')} or cash` : '💵 Pay on delivery',
+      end: 'Tap the button below to open the store 👇',
+    },
+  }[lang];
+  return [L.hi, '', L.intro, '', ...L.d.filter(Boolean), L.p, '', L.end, s?.stored.phone ? `📞 ${esc(s.stored.phone)}` : '']
+    .filter((x, i, a) => x !== '' || (i > 0 && a[i - 1] !== ''))
+    .join('\n')
+    .trim();
+}
+
+async function reply(chat: number, text: string, buttons?: { text: string; web_app?: { url: string }; url?: string }[][]) {
+  await tg('sendMessage', {
+    chat_id: chat,
+    text,
+    parse_mode: 'HTML',
+    link_preview_options: { is_disabled: true },
+    ...(buttons ? { reply_markup: { inline_keyboard: buttons } } : {}),
+  });
+}
+
+async function onMessage(msg: Msg, req: VercelRequest) {
+  const chat = msg.chat;
+  const text = (msg.text || '').trim();
+  const [cmdRaw, payload = ''] = text.split(/\s+/);
+  const cmd = cmdRaw.split('@')[0].toLowerCase();
+  if (chat.type !== 'private') {
+    if (cmd === '/id') await reply(chat.id, `Chat ID: <code>${chat.id}</code>`);
+    return;
+  }
+  const from = msg.from || { id: chat.id };
+  const lang = langOf(from.language_code);
+  const d = await getDb();
+  const s = d ? await loadSettings(d) : null;
+  const url = appUrl(req);
+  const web = (path = '') => ({ web_app: { url: `${url}/${path}` } });
+
+  if (cmd === '/id') return reply(chat.id, `Sizning Telegram ID: <code>${chat.id}</code>`);
+
+  if (cmd === '/start' && payload.startsWith('adm_') && d) return claimAdmin(d, msg, payload.slice(4), url);
+
+  if (cmd === '/start' && payload.startsWith('p_') && d) {
+    const id = payload.slice(2);
+    const r = await d.query<{ data: any }>(`select data from items where kind = 'product' and id = $1`, [id]);
+    const p = r[0]?.data;
+    if (!p || p.active === false) return reply(chat.id, pick(TXT.notFound, lang), [[{ text: pick(TXT.open, lang), ...web() }]]);
+    const price = `${p.price.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} ${lang === 'ru' ? 'сум' : lang === 'en' ? 'UZS' : "so'm"}`;
+    const caption = `<b>${esc(pick(p.name, lang))}</b>\n${esc(price)}\n\n${esc(pick(p.description, lang)).slice(0, 700)}`;
+    const kb = { inline_keyboard: [[{ text: pick(TXT.view, lang), ...web(`?p=${encodeURIComponent(id)}`) }]] };
+    const photo = p.images?.[0]?.url;
+    if (isHttps(photo)) {
+      try {
+        await tg('sendPhoto', { chat_id: chat.id, photo, caption, parse_mode: 'HTML', reply_markup: kb });
+        return;
+      } catch {
+        /* rasmsiz yuboramiz */
+      }
+    }
+    return tg('sendMessage', { chat_id: chat.id, text: caption, parse_mode: 'HTML', reply_markup: kb });
+  }
+
+  if ((cmd === '/start' && payload.startsWith('o_')) || cmd === '/orders' || (cmd === '/start' && payload === 'orders')) {
+    const path = payload.startsWith('o_') ? `?o=${encodeURIComponent(payload.slice(2))}` : '?tab=orders';
+    return reply(chat.id, pick(TXT.ordersText, lang), [[{ text: pick(TXT.orders, lang), ...web(path) }]]);
+  }
+
+  if (cmd === '/admin') {
+    if (await isAdmin(from.id)) return reply(chat.id, 'Admin panelni ochish uchun tugmani bosing 👇', [[{ text: pick(TXT.admin, 'uz'), ...web('?admin=1') }]]);
+    return reply(chat.id, "Bu buyruq faqat do'kon adminlari uchun.");
+  }
+
+  if (cmd === '/help') {
+    const st = s?.stored;
+    const lines = [
+      `<b>${esc(st?.shopName || 'Alif Market')}</b>`,
+      st?.phone ? `📞 ${esc(st.phone)}` : '',
+      st && pick(st.hours, lang) ? `🕘 ${esc(pick(st.hours, lang))}` : '',
+      st && pick(st.address, lang) ? `📍 ${esc(pick(st.address, lang))}` : '',
+      st?.instagram ? `📸 instagram.com/${esc(st.instagram)}` : '',
+      st?.telegram ? `✈️ t.me/${esc(st.telegram)}` : '',
+    ].filter(Boolean);
+    return reply(chat.id, lines.join('\n'), [[{ text: pick(TXT.open, lang), ...web() }]]);
+  }
+
+  const name = esc(from.first_name || '');
+  return reply(chat.id, greeting(lang, name, s), [
+    [{ text: pick(TXT.open, lang), ...web() }],
+    [{ text: pick(TXT.orders, lang), ...web('?tab=orders') }],
+  ]);
+}
+
+async function claimAdmin(d: Db, msg: Msg, code: string, url: string) {
+  const from = msg.from!;
+  const inv = await kvGet<{ by: number; exp: number } | null>(d, `inv:${code.replace(/[^\w-]/g, '')}`, null);
+  if (!inv || inv.exp < Date.now()) return reply(msg.chat.id, "⚠️ Taklif havolasi eskirgan yoki noto'g'ri. Admindan yangi havola so'rang.");
+  const admins = await dbAdmins(d);
+  if (!admins.some((a) => a.id === from.id)) {
+    const entry: AdminEntry = {
+      id: from.id,
+      name: [from.first_name, from.last_name].filter(Boolean).join(' ') || String(from.id),
+      ...(from.username ? { username: from.username } : {}),
+      addedAt: new Date().toISOString(),
+      by: inv.by,
+    };
+    await kvSet(d, 'admins', [...admins, entry]);
+  }
+  await kvDel(d, `inv:${code}`);
+  await reply(
+    msg.chat.id,
+    "✅ <b>Siz endi do'kon adminisiz!</b>\n\nYangi buyurtmalar shu chatga keladi. Mahsulotlar, buyurtmalar va sozlamalarni admin paneldan boshqarasiz.",
+    [[{ text: pick(TXT.admin, 'uz'), web_app: { url: `${url}/?admin=1` } }]],
+  );
+  await tg('sendMessage', {
+    chat_id: inv.by,
+    text: `👤 Yangi admin qo'shildi: <b>${esc(from.first_name || '')}</b>${from.username ? ` (@${esc(from.username)})` : ''}`,
+    parse_mode: 'HTML',
+  }).catch(() => {});
+}
+
+async function onCallback(cq: any, req: VercelRequest) {
+  const data = String(cq.data || '');
+  const answer = (text: string, alert = false) =>
+    tg('answerCallbackQuery', { callback_query_id: cq.id, text, show_alert: alert }).catch(() => {});
+  const [kind, id, code] = data.split(':');
+  const chatId = cq.message?.chat?.id;
+  const allowed = (await isAdmin(cq.from.id)) || envAdminChats().includes(String(chatId));
+  if (!allowed) return answer("Ruxsat yo'q", true);
+  const d = await getDb();
+  if (!d) return answer("Ma'lumotlar bazasi ulanmagan", true);
+  const o = (await getOrder(d, id)) as OrderX | null;
+  if (!o) return answer('Buyurtma topilmadi', true);
+  const s = await loadSettings(d);
+  const here = cq.message ? [{ chat: String(chatId), id: cq.message.message_id as number }] : [];
+  const msgs = (o.adminMsgs || []).concat(here.filter((h) => !(o.adminMsgs || []).some((m) => m.chat === h.chat && m.id === h.id)));
+
+  if (kind === 'x' || kind === 'k') {
+    await tg('editMessageReplyMarkup', {
+      chat_id: chatId,
+      message_id: cq.message.message_id,
+      reply_markup: { inline_keyboard: adminKeyboard(o, kind === 'x').filter((r) => !r.some((b) => b.url?.startsWith('tg://'))) },
+    }).catch(() => {});
+    return answer(kind === 'x' ? 'Tasdiqlang' : '');
+  }
+
+  if (kind === 's') {
+    const to = SHORT[code];
+    if (!to || !NEXT_STATUS[o.status].includes(to)) {
+      await refreshAdminMessages({ ...o, adminMsgs: msgs }, s.stored.shopName);
+      return answer(`Holat allaqachon: ${pick(STATUS_TEXT[o.status], 'uz')}`);
+    }
+    const u = (await setOrderStatus(d, o.id, o.status, to, cq.from.id)) as OrderX | null;
+    if (!u) return answer("Holat boshqa admin tomonidan o'zgartirildi");
+    await refreshAdminMessages({ ...u, adminMsgs: msgs }, s.stored.shopName);
+    await notifyCustomer(u, to, appUrl(req), s.stored.phone);
+    return answer(`✅ ${pick(STATUS_TEXT[to], 'uz')}`);
+  }
+
+  if (kind === 'p') {
+    const u = (await setOrderPaid(d, o.id, true, cq.from.id)) as OrderX | null;
+    if (u) await refreshAdminMessages({ ...u, adminMsgs: msgs }, s.stored.shopName);
+    return answer("💵 To'lov belgilandi");
+  }
+  return answer('');
+}
+
+async function onPreCheckout(pq: any) {
+  const d = await getDb();
+  const o = d ? await getOrder(d, String(pq.invoice_payload || '')) : null;
+  const ok = !!o && o.status === 'pending_payment' && !o.paid && pq.currency === 'UZS' && Number(pq.total_amount) === o.total * 100;
+  await tg(
+    'answerPreCheckoutQuery',
+    ok
+      ? { pre_checkout_query_id: pq.id, ok: true }
+      : { pre_checkout_query_id: pq.id, ok: false, error_message: pick(TXT.payFail, langOf(pq.from?.language_code)) },
+  );
+}
+
+async function onPaid(msg: Msg, req: VercelRequest) {
+  const sp = msg.successful_payment!;
+  const d = await getDb();
+  if (!d) return;
+  const s = await loadSettings(d);
+  const o = await getOrder(d, sp.invoice_payload);
+  if (!o) {
+    for (const chat of await adminTargets(d)) {
+      await tg('sendMessage', {
+        chat_id: chat,
+        text: `⚠️ Noma'lum buyurtma uchun to'lov keldi: ${esc(sp.invoice_payload)} · ${sp.total_amount / 100} ${esc(sp.currency)}\nCharge: <code>${esc(sp.provider_payment_charge_id)}</code>`,
+        parse_mode: 'HTML',
+      }).catch(() => {});
+    }
+    return;
+  }
+  if (o.paid) return;
+  const payment = {
+    chargeId: sp.telegram_payment_charge_id,
+    providerChargeId: sp.provider_payment_charge_id,
+    paidAt: new Date().toISOString(),
+  };
+  let u = (await setOrderPaid(d, o.id, true, msg.from?.id, payment)) as OrderX | null;
+  if (u && u.status === 'pending_payment') u = ((await setOrderStatus(d, o.id, 'pending_payment', 'new', msg.from?.id)) as OrderX | null) || u;
+  if (!u) return;
+  if (u.status === 'cancelled') {
+    for (const chat of await adminTargets(d)) {
+      await tg('sendMessage', {
+        chat_id: chat,
+        text: `⚠️ Bekor qilingan buyurtma <b>#${esc(o.id)}</b> uchun to'lov keldi. Mijoz bilan bog'lanib, pulni qaytaring yoki buyurtmani tiklang.`,
+        parse_mode: 'HTML',
+      }).catch(() => {});
+    }
+  } else {
+    await sendAdminOrder(d, u, s.stored.shopName);
+  }
+  await notifyCustomer(u, 'paid', appUrl(req), s.stored.phone);
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(200).send('ok');
-  if (!BOT_TOKEN || req.headers['x-telegram-bot-api-secret-token'] !== webhookSecret()) {
+  if (!botToken() || req.headers['x-telegram-bot-api-secret-token'] !== webhookSecret()) {
     return res.status(401).send('unauthorized');
   }
-  const msg = req.body?.message;
-  const text: string = msg?.text || '';
-  const chatId = msg?.chat?.id;
-  if (!chatId || msg?.chat?.type !== 'private') return res.status(200).send('ok');
-
-  const host = (req.headers['x-forwarded-host'] as string) || req.headers.host;
-  const appUrl = process.env.APP_URL || `https://${host}`;
-  const code = String(msg.from?.language_code || 'uz').slice(0, 2);
-  const t = TEXT[code] || TEXT.uz;
-
+  let update: any = {};
   try {
-    if (text.startsWith('/id')) {
-      await tg('sendMessage', { chat_id: chatId, text: `Sizning Telegram ID: <code>${chatId}</code>`, parse_mode: 'HTML' });
-    } else {
-      await tg('sendMessage', {
-        chat_id: chatId,
-        text: t.hi(esc(msg.from?.first_name || '')),
-        parse_mode: 'HTML',
-        reply_markup: { inline_keyboard: [[{ text: t.btn, web_app: { url: appUrl } }]] },
-      });
-    }
+    update = body(req);
+  } catch {
+    return res.status(200).send('ok');
+  }
+  try {
+    if (update.pre_checkout_query) await onPreCheckout(update.pre_checkout_query);
+    else if (update.callback_query) await onCallback(update.callback_query, req);
+    else if (update.message?.successful_payment) await onPaid(update.message, req);
+    else if (update.message) await onMessage(update.message, req);
   } catch (e) {
-    console.error(e);
+    console.error('bot update failed', e);
   }
   return res.status(200).send('ok');
 }

@@ -1,16 +1,21 @@
+import '@fontsource-variable/manrope';
+import '@fontsource-variable/playfair-display';
+import './styles.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App';
-import { StoreProvider } from './store';
+import App, { applyTheme } from './App';
 import { initTelegram } from './lib/telegram';
-import './styles.css';
+import { checkAdmin, getState, loadCatalog, syncFromCloud } from './store';
 
 initTelegram();
+applyTheme(getState().theme);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <StoreProvider>
-      <App />
-    </StoreProvider>
+    <App />
   </StrictMode>,
 );
+
+void loadCatalog();
+void checkAdmin();
+void syncFromCloud();

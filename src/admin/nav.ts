@@ -1,0 +1,27 @@
+import { createContext, useContext } from 'react';
+import type { OrderFilter } from './data';
+
+/** Admin panel ichidagi sahifalar */
+export type AdminPage =
+  | { name: 'home' }
+  | { name: 'orders'; filter?: OrderFilter }
+  | { name: 'order'; id: string }
+  | { name: 'products' }
+  | { name: 'product'; id?: string }
+  | { name: 'categories' }
+  | { name: 'banners' }
+  | { name: 'banner'; id?: string }
+  | { name: 'promos' }
+  | { name: 'settings' }
+  | { name: 'payments' }
+  | { name: 'admins' }
+  | { name: 'bot' };
+
+export interface AdminNav {
+  push(p: AdminPage): void;
+  pop(): void;
+  replace(p: AdminPage): void;
+}
+
+export const AdminNavCtx = createContext<AdminNav>({ push() {}, pop() {}, replace() {} });
+export const useAdminNav = () => useContext(AdminNavCtx);
