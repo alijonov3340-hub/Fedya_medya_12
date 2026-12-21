@@ -7,7 +7,7 @@ import { Button, Empty, Price, Stepper } from '../components/ui';
 import { errorText, useT } from '../i18n';
 import { ApiError, api } from '../lib/api';
 import { navigate } from '../lib/router';
-import { confirmDialog, haptic, inTelegram } from '../lib/telegram';
+import { confirmDialog, haptic } from '../lib/telegram';
 import { type CartRow, cartRows, clearCart, promoDiscount, rowsSubtotal, setLineQty, setState, toast, useStore } from '../store';
 
 function CartLineView({ r }: { r: CartRow }) {
@@ -66,7 +66,7 @@ function PromoBox({ subtotal, discount }: { subtotal: number; discount: number }
 
   // Savat o'zgarganda promo-kod hali amal qilishini tekshirib turamiz
   useEffect(() => {
-    if (!promo || !inTelegram || !subtotal) return;
+    if (!promo || !subtotal) return;
     const timer = setTimeout(async () => {
       try {
         await api('/api/app?r=promo', { body: { code: promo.code, items: cart } });

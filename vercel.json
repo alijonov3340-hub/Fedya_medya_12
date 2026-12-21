@@ -3,6 +3,10 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "regions": ["fra1"],
+  "rewrites": [
+    { "source": "/sitemap.xml", "destination": "/api/app?r=sitemap" },
+    { "source": "/robots.txt", "destination": "/api/app?r=robots" }
+  ],
   "functions": {
     "api/admin.ts": { "maxDuration": 60 }
   },

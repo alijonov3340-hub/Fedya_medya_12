@@ -1,11 +1,13 @@
 import { useEffect } from 'react';
 import { Screen } from '../components/Screen';
+import { TgReceiptCard } from '../components/TgReceipt';
 import { Button } from '../components/ui';
 import { useT } from '../i18n';
 import { navigate } from '../lib/router';
-import { haptic } from '../lib/telegram';
+import { haptic, inTelegram } from '../lib/telegram';
 
-export function Success({ id, paid }: { id: string; paid?: boolean }) {
+/** tg — saytdagi buyurtma uchun chekni Telegram'da olish kodi (Telegram ichida bo'lmaydi) */
+export function Success({ id, paid, tg }: { id: string; paid?: boolean; tg?: string }) {
   const t = useT();
   useEffect(() => {
     haptic.success();
@@ -37,8 +39,9 @@ export function Success({ id, paid }: { id: string; paid?: boolean }) {
           <span>{t.order_no}</span>
           <b>#{id}</b>
         </div>
-        <p className="hint">{t.success_bot}</p>
+        <p className="hint">{inTelegram ? t.success_bot : t.success_track}</p>
       </div>
+      {!inTelegram && <TgReceiptCard start={tg} />}
     </Screen>
   );
 }

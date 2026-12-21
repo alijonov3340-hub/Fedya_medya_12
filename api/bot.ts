@@ -1,6 +1,6 @@
 /**
  * Telegram bot webhook'i.
- *  - /start (va havola orqali: p_<mahsulot>, o_<buyurtma>, adm_<taklif>), /orders, /help, /admin, /id
+ *  - /start (va havola orqali: p_<mahsulot>, o_<buyurtma>, adm_<taklif>, w_<saytdagi buyurtma>_<kod>), /orders, /help, /admin, /id
  *  - admin xabaridagi holat tugmalari (callback_query)
  *  - mijoz xabaridagi "Buyurtmani oldim / Olmadim" tugmalari (r:<id>:y|n)
  *  - onlayn to'lov: pre_checkout_query va successful_payment
@@ -9,7 +9,8 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { NEXT_STATUS, pick, STATUS_TEXT } from '../shared/shop.js';
 import type { Lang, Order } from '../shared/types.js';
 import { type Db, getDb, kvDel, kvGet, kvSet } from './_lib/db.js';
-import { type AdminEntry, dbAdmins, getOrder, isAdmin, loadSettings, setOrderPaid, setOrderStatus } from './_lib/data.js';
+import { webLinkOk } from './_lib/auth.js';
+import { type AdminEntry, dbAdmins, getOrder, isAdmin, linkWebOrder, loadSettings, setOrderPaid, setOrderStatus } from './_lib/data.js';
 import { afterNewOrder, afterReceipt, afterStatus, confirmReceipt, reportNotReceived } from './_lib/flow.js';
 import { body, HttpError } from './_lib/http.js';
 import { adminKeyboard, adminTargets, customerKeyboard, notifyCustomer, refreshAdminMessages, SHORT, showReceiptResult } from './_lib/notify.js';
@@ -64,6 +65,16 @@ const TXT = {
     en: 'This action is not available for this order now.',
   },
   notYours: { uz: 'Bu tugma boshqa buyurtma uchun.', ru: 'Эта кнопка для другого заказа.', en: 'This button is for another order.' },
+  linkBad: {
+    uz: "⚠️ Havola noto'g'ri yoki buyurtma topilmadi.",
+    ru: '⚠️ Ссылка неверная или заказ не найден.',
+    en: '⚠️ The link is invalid or the order was not found.',
+  },
+  linkTaken: {
+    uz: "⚠️ Bu buyurtma boshqa Telegram hisobiga ulangan. Savollar bo'lsa, do'konga murojaat qiling.",
+    ru: '⚠️ Этот заказ уже привязан к другому аккаунту Telegram. Если есть вопросы, свяжитесь с магазином.',
+    en: '⚠️ This order is already linked to another Telegram account. Please contact the shop if you have questions.',
+  },
 };
 
 function greeting(lang: Lang, name: string, s: Awaited<ReturnType<typeof loadSettings>> | null) {
@@ -130,6 +141,8 @@ async function onMessage(msg: Msg, req: VercelRequest) {
   if (cmd === '/id') return reply(chat.id, `Sizning Telegram ID: <code>${chat.id}</code>`);
 
   if (cmd === '/start' && payload.startsWith('adm_') && d) return claimAdmin(d, msg, payload.slice(4), url);
+
+  if (cmd === '/start' && payload.startsWith('w_') && d) return linkFromWeb(d, msg, payload.slice(2), url);
 
   if (cmd === '/start' && payload.startsWith('p_') && d) {
     const id = payload.slice(2);
@@ -207,6 +220,28 @@ async function claimAdmin(d: Db, msg: Msg, code: string, url: string) {
     text: `👤 Yangi admin qo'shildi: <b>${esc(from.first_name || '')}</b>${from.username ? ` (@${esc(from.username)})` : ''}`,
     parse_mode: 'HTML',
   }).catch(() => {});
+}
+
+/**
+ * Saytdan (Telegram'siz) berilgan buyurtma: mijoz "Chekni Telegram'da olish" tugmasini bosib botga keldi.
+ * Buyurtma shu Telegram hisobiga ulanadi, chek yuboriladi, keyingi holat xabarlari ham shu yerga keladi.
+ */
+async function linkFromWeb(d: Db, msg: Msg, rest: string, url: string) {
+  const from = msg.from!;
+  const lang = langOf(from.language_code);
+  const open = [[{ text: pick(TXT.open, lang), web_app: { url: `${url}/` } }]];
+  const m = /^([A-Z0-9-]{4,20})_([0-9a-f]{16})$/.exec(rest);
+  if (!m || !webLinkOk(m[1], m[2])) return reply(msg.chat.id, pick(TXT.linkBad, lang), open);
+  let o = await getOrder(d, m[1]);
+  if (!o?.web) return reply(msg.chat.id, pick(TXT.linkBad, lang), open);
+  const s = await loadSettings(d);
+  if (!o.userId) {
+    const u = (await linkWebOrder(d, o.id, from)) as OrderX | null;
+    if (u) await refreshAdminMessages(u, s.stored.shopName).catch((e) => console.warn('link refresh', (e as Error).message));
+    o = u || (await getOrder(d, o.id));
+  }
+  if (!o || o.userId !== from.id) return reply(msg.chat.id, pick(TXT.linkTaken, lang), open);
+  await notifyCustomer(o, 'linked', url, s.stored.phone);
 }
 
 /** Mijoz: "Buyurtmani oldim" (y) yoki "Olmadim" (n). Faqat buyurtma egasi bosishi mumkin. */

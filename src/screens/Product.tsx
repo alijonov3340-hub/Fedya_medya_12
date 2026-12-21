@@ -10,7 +10,7 @@ import { Button, Empty, IconButton, OptionList, Price, SectionHead, Sheet, Skele
 import { useT } from '../i18n';
 import { productLink, sortSizes } from '../lib/catalog';
 import { navigate } from '../lib/router';
-import { copyText, haptic, shareViaTelegram, useBackHandler } from '../lib/telegram';
+import { copyText, haptic, inTelegram, shareViaTelegram, useBackHandler } from '../lib/telegram';
 import { addToCart, lineKey, pushRecent, setLineQty, toast, useStore } from '../store';
 
 function Gallery({ p, color, onOpen }: { p: Product; color?: string; onOpen: (images: ProductImage[], i: number) => void }) {
@@ -117,6 +117,21 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
     if (p.sizes.length === 1) setSize(p.sizes[0]);
   }, [p?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Sahifa sarlavhasi va tavsifi — Google qidiruvi va brauzer oynasi uchun
+  const shopName = catalog?.settings.shopName || 'Alif Market';
+  useEffect(() => {
+    if (!p) return;
+    const meta = document.querySelector('meta[name="description"]');
+    const prev = { title: document.title, desc: meta?.getAttribute('content') ?? null };
+    document.title = `${pick(p.name, lang)} — ${formatSum(p.price, lang)} | ${shopName}`;
+    const desc = pick(p.description, lang).replace(/\s+/g, ' ').trim();
+    if (desc) meta?.setAttribute('content', desc.slice(0, 160));
+    return () => {
+      document.title = prev.title;
+      if (meta && prev.desc != null) meta.setAttribute('content', prev.desc);
+    };
+  }, [p?.id, p?.price, lang, shopName]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const similar = useMemo(() => {
     if (!p || !catalog) return [];
     return catalog.products
@@ -147,7 +162,9 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
   const line = size && colorObj ? cart.find((l) => l.id === p.id && l.size === size && l.color === colorObj.id) : undefined;
   const chart = p.sizeChart && p.sizeChart !== 'none' ? SIZE_CHARTS[p.sizeChart] : null;
   const desc = pick(p.description, lang);
-  const link = productLink(s.bot.username, s.bot.mainApp, p.id, `${location.origin}/?p=${encodeURIComponent(p.id)}`);
+  // Telegram ichida — botdagi ilova havolasi, saytda — shu saytdagi mahsulot sahifasi (Telegram'siz ham ochiladi)
+  const webLink = `${location.origin}/?p=${encodeURIComponent(p.id)}`;
+  const link = inTelegram ? productLink(s.bot.username, s.bot.mainApp, p.id, webLink) : webLink;
 
   const add = () => {
     if (!size) {
@@ -342,11 +359,17 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
           value=""
           options={[
             { value: 'tg', label: <span className="opt-icon"><Icon name="send" size={20} />{t.share_tg}</span> },
+            // saytda (telefon brauzerida) — tizimning "Ulashish" oynasi: WhatsApp, Instagram va h.k.
+            ...(!inTelegram && typeof navigator.share === 'function'
+              ? [{ value: 'native', label: <span className="opt-icon"><Icon name="share" size={20} />{t.share_more}</span> }]
+              : []),
             { value: 'copy', label: <span className="opt-icon"><Icon name="link" size={20} />{t.copy_link}</span> },
           ]}
           onPick={async (v) => {
             setSheet(null);
-            if (v === 'tg') shareViaTelegram(link, `${pick(p.name, lang)} — ${formatSum(p.price, lang)}`);
+            const text = `${pick(p.name, lang)} — ${formatSum(p.price, lang)}`;
+            if (v === 'tg') shareViaTelegram(link, text);
+            else if (v === 'native') await navigator.share({ title: pick(p.name, lang), text, url: link }).catch(() => {});
             else if (await copyText(link)) toast(t.link_copied);
           }}
         />

@@ -4,6 +4,7 @@ import { type Order, ORDER_FLOW, type OrderStatus } from '../../shared/types';
 import { Icon } from '../components/Icons';
 import { LineThumb } from '../components/Media';
 import { Screen } from '../components/Screen';
+import { TgReceiptCard } from '../components/TgReceipt';
 import { Button, Empty, Skeleton, Spinner, TopBar } from '../components/ui';
 import { errorText, useT } from '../i18n';
 import { ApiError, api } from '../lib/api';
@@ -26,10 +27,6 @@ export function Orders() {
   const [err, setErr] = useState('');
 
   useEffect(() => {
-    if (!inTelegram) {
-      setErr('auth');
-      return;
-    }
     api<{ orders: Order[] }>('/api/app?r=orders')
       .then((r) => {
         ordersCache = r.orders;
@@ -125,10 +122,6 @@ export function OrderDetail({ id }: { id: string }) {
   const alive = useRef(true);
 
   const load = useCallback(async () => {
-    if (!inTelegram) {
-      setErr('auth');
-      return null;
-    }
     try {
       const r = await api<{ order: Order }>(`/api/app?r=order&id=${encodeURIComponent(id)}`);
       if (alive.current) setO(r.order);
@@ -332,6 +325,15 @@ export function OrderDetail({ id }: { id: string }) {
           </div>
         ) : null}
       </section>
+
+      {/* saytdagi (Telegram'siz) mijoz: chek va holat xabarlarini Telegram'da olish */}
+      {!inTelegram && o.tgStart && o.status !== 'cancelled' && <TgReceiptCard start={o.tgStart} />}
+      {!inTelegram && !o.tgStart && o.userId > 0 && (
+        <p className="tg-linked">
+          <Icon name="check" size={15} stroke={2.6} />
+          <span>{t.tg_linked}</span>
+        </p>
+      )}
 
       <section className="card">
         <h3 className="card-title">

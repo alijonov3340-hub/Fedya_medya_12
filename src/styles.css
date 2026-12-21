@@ -22,6 +22,7 @@
   --primary: #161514;
   --on-primary: #ffffff;
   --accent: #a8844c;
+  --tg-blue: #1f7bc2;
   --accent-2: #87683a;
   --accent-soft: rgba(168, 132, 76, 0.13);
   --sale: #c0392b;
@@ -3388,6 +3389,106 @@ p {
   flex: none;
 }
 
+/* ---------------- saytdagi buyurtma: chekni Telegram'da olish ---------------- */
+
+.btn--tg {
+  background: var(--tg-blue);
+  color: #fff;
+}
+
+.tg-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 14px;
+  margin: 12px var(--gutter) 0;
+  padding: 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  text-align: left;
+  animation: fadeUp 0.5s 0.45s var(--ease) both;
+}
+
+/* muvaffaqiyat sahifasida pastki panel ikki tugmali (balandroq) — oxirgi karta uning ostida qolmasin */
+.success.has-bar .screen-scroll {
+  padding-bottom: calc(var(--bar-h) + 58px + var(--safe-bottom) + 24px);
+}
+
+.success .tg-card {
+  width: min(100% - 2 * var(--gutter), 440px);
+  margin: 4px auto 0;
+}
+
+.tg-card-icon {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tg-blue);
+  color: #fff;
+}
+
+.tg-card-icon svg {
+  transform: translateX(-1px);
+}
+
+.tg-card-main b {
+  display: block;
+  font-size: 15.5px;
+  font-weight: 800;
+}
+
+.tg-card-main small {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+
+.tg-card > .btn {
+  grid-column: 1 / -1;
+  flex: none;
+}
+
+.tg-linked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px var(--gutter) 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.tg-linked svg {
+  flex: none;
+}
+
+.pay-note {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.pay-note svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
+}
+
+.pay-note .link-btn {
+  font-size: 12.5px;
+  text-decoration: none;
+}
 
 /* ---------------- profil ---------------- */
 

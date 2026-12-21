@@ -1,5 +1,5 @@
 /**
- * Mijozlar uchun API: katalog, buyurtma berish, mening buyurtmalarim, promo-kod, rasm (zaxira).
+ * Mijozlar uchun API: katalog, buyurtma berish, mening buyurtmalarim, promo-kod, rasm (zaxira), Google uchun sitemap.
  *   GET  /api/app?r=catalog
  *   POST /api/app?r=order          — yangi buyurtma (naqd yoki onlayn)
  *   GET  /api/app?r=orders         — mening buyurtmalarim
@@ -7,16 +7,20 @@
  *   POST /api/app?r=order-action   — bekor qilish / qayta to'lash / naqdga o'tkazish / "oldim" / "olmadim"
  *   POST /api/app?r=promo          — promo-kodni tekshirish
  *   GET  /api/app?r=me             — admin ekanini bilish
+ *   GET  /sitemap.xml, /robots.txt — qidiruv tizimlari uchun (vercel.json → r=sitemap, r=robots)
+ *
+ * Mijoz ikki xil bo'ladi: Telegram ichida (`Authorization: tma …`) yoki oddiy brauzerda — saytda
+ * (`X-Web-Key`: brauzer o'zi yaratgan maxfiy kalit). Saytda faqat naqd to'lov; buyurtma adminlarga botdan keladi.
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { waitUntil } from '@vercel/functions';
 import { calcTotals, checkPromo, deliveryFee, REGIONS } from '../shared/shop.js';
 import type { Lang, Order, OrderItem } from '../shared/types.js';
-import { getTgUser, requireUser } from './_lib/auth.js';
+import { clientIpHash, type Customer, getTgUser, ownsOrder, requireCustomer, webStartPayload } from './_lib/auth.js';
 import { type Db, getDb, requireDb } from './_lib/db.js';
 import {
   deleteOrder, getOrder, getProducts, getPromo, insertOrder, isAdmin, loadSettings, newOrderId, normCode, paymentToken,
-  publicCatalog, recentOrderCount, setOrderStatus, userOrders, usePromo,
+  publicCatalog, recentOrderCount, recentWebOrders, setOrderStatus, userOrders, usePromo, webOrders,
 } from './_lib/data.js';
 import { afterNewOrder, afterReceipt, confirmReceipt, reportNotReceived } from './_lib/flow.js';
 import { body, handle, HttpError, method, noStore, q, str, text } from './_lib/http.js';
@@ -27,11 +31,19 @@ import { maybeSetupBot } from './_lib/setup.js';
 import { appUrl, esc, tg } from './_lib/tg.js';
 
 type Settings = Awaited<ReturnType<typeof loadSettings>>;
+/** Saytdan kelgan buyurtmada qo'shimcha: IP xeshi (faqat serverda, soxta buyurtmalarni cheklash uchun) */
+type ServerOrder = Order & { adminMsgs?: unknown; ipH?: string; linkedAt?: string };
 
-/** Mijozga ko'rsatiladigan buyurtma (admin izohi va xizmat ma'lumotlarisiz). */
-const publicOrder = (o: Order) => {
-  const { note: _n, adminMsgs: _m, payment: _p, ...rest } = o as Order & { adminMsgs?: unknown };
-  return rest;
+/** Saytdan (Telegram'siz) buyurtma cheklovlari — 1 soatda: bitta brauzerdan, bitta IP dan va jami */
+const WEB_LIMIT = { key: 5, ip: 10, total: 60 };
+
+/**
+ * Mijozga ko'rsatiladigan buyurtma (admin izohi va xizmat ma'lumotlarisiz).
+ * Saytdagi mijozga, Telegram hali ulanmagan bo'lsa — chekni botda olish havolasi uchun kod (tgStart).
+ */
+const publicOrder = (o: Order, c?: Customer) => {
+  const { note: _n, adminMsgs: _m, payment: _p, web: _w, ipH: _i, linkedAt: _l, tgStart: _t, ...rest } = o as ServerOrder;
+  return c?.web && o.web === c.web && !o.userId ? { ...rest, tgStart: webStartPayload(o.id) } : rest;
 };
 
 async function catalog(req: VercelRequest, res: VercelResponse) {
@@ -44,7 +56,8 @@ async function catalog(req: VercelRequest, res: VercelResponse) {
   return data;
 }
 
-async function buildOrder(d: Db, b: any, user: { id: number; username?: string; first_name?: string; last_name?: string }, s: Settings) {
+async function buildOrder(d: Db, b: any, c: Customer, s: Settings) {
+  const user = c.user;
   const lang: Lang = ['uz', 'ru', 'en'].includes(b?.lang) ? b.lang : 'uz';
   const raw: any[] = Array.isArray(b?.items) ? b.items.slice(0, 50) : [];
   if (!raw.length) throw new HttpError(400, 'empty');
@@ -80,6 +93,8 @@ async function buildOrder(d: Db, b: any, user: { id: number; username?: string; 
 
   const pay = b?.pay === 'online' ? 'online' : 'cash';
   if (pay === 'online' ? !s.pub.payments.online : !s.pub.payments.cash) throw new HttpError(400, 'pay_unavailable');
+  // saytda (Telegram'siz) faqat naqd: Telegram to'lov oynasi oddiy brauzerda ochilmaydi
+  if (pay === 'online' && !user) throw new HttpError(400, 'pay_unavailable');
 
   let discount = 0;
   let promo: string | null = null;
@@ -94,9 +109,9 @@ async function buildOrder(d: Db, b: any, user: { id: number; username?: string; 
   const totals = calcTotals(subtotal, discount, deliveryFee(s.pub, dm, subtotal - discount));
   const now = new Date().toISOString();
   const status = pay === 'online' ? 'pending_payment' : 'new';
-  const order: Order = {
+  const order: ServerOrder = {
     id: newOrderId(),
-    userId: user.id,
+    userId: user?.id || 0,
     status,
     payMethod: pay,
     paid: false,
@@ -105,8 +120,8 @@ async function buildOrder(d: Db, b: any, user: { id: number; username?: string; 
     promo,
     customer: {
       name, phone,
-      ...(user.username ? { username: user.username } : {}),
-      tgName: [user.first_name, user.last_name].filter(Boolean).join(' '),
+      ...(user?.username ? { username: user.username } : {}),
+      ...(user ? { tgName: [user.first_name, user.last_name].filter(Boolean).join(' ') } : {}),
     },
     delivery: { method: dm, ...(region ? { region } : {}), address },
     comment: text(b?.comment, 500),
@@ -115,17 +130,26 @@ async function buildOrder(d: Db, b: any, user: { id: number; username?: string; 
     createdAt: now,
     updatedAt: now,
     history: [{ status, at: now }],
+    ...(c.web ? { web: c.web } : {}),
   };
   return order;
 }
 
 async function createOrder(req: VercelRequest) {
   method(req, 'POST');
-  const user = requireUser(req);
+  const c = requireCustomer(req);
   const d = await requireDb();
   const s = await loadSettings(d);
-  if ((await recentOrderCount(d, user.id, 60)) >= 15) throw new HttpError(429, 'too_many');
-  const order = await buildOrder(d, body(req), user, s);
+  let ipH = '';
+  if (c.user) {
+    if ((await recentOrderCount(d, c.user.id, 60)) >= 15) throw new HttpError(429, 'too_many');
+  } else {
+    ipH = clientIpHash(req);
+    const n = await recentWebOrders(d, c.web!, ipH, 60);
+    if (n.byKey >= WEB_LIMIT.key || n.byIp >= WEB_LIMIT.ip || n.total >= WEB_LIMIT.total) throw new HttpError(429, 'too_many');
+  }
+  const order = await buildOrder(d, body(req), c, s);
+  if (ipH) order.ipH = ipH;
   await insertOrder(d, order);
   let invoiceUrl: string | undefined;
   if (order.payMethod === 'online') {
@@ -148,41 +172,43 @@ async function createOrder(req: VercelRequest) {
     [[...sold.keys()], [...sold.values()]],
   ).catch((e) => console.warn('popularity', (e as Error).message));
   if (order.payMethod === 'cash') waitUntil(afterNewOrder(d, order, appUrl(req)).catch((e) => console.error('after order', e)));
-  return { ok: true, order: publicOrder(order), invoiceUrl };
+  return { ok: true, order: publicOrder(order, c), invoiceUrl };
 }
 
 async function myOrders(req: VercelRequest, res: VercelResponse) {
   method(req, 'GET');
   noStore(res);
-  const user = requireUser(req);
+  const c = requireCustomer(req);
   const d = await getDb();
   if (!d) return { ok: true, orders: [] };
-  return { ok: true, orders: (await userOrders(d, user.id)).map(publicOrder) };
+  const list = c.user ? await userOrders(d, c.user.id) : await webOrders(d, c.web!);
+  return { ok: true, orders: list.map((o) => publicOrder(o, c)) };
 }
 
 async function oneOrder(req: VercelRequest, res: VercelResponse) {
   method(req, 'GET');
   noStore(res);
-  const user = requireUser(req);
+  const c = requireCustomer(req);
   const d = await requireDb();
   const o = await getOrder(d, q(req, 'id'));
-  if (!o || (o.userId !== user.id && !(await isAdmin(user.id)))) throw new HttpError(404, 'not_found');
-  return { ok: true, order: publicOrder(o) };
+  if (!o || !(ownsOrder(o, c) || (c.user && (await isAdmin(c.user.id))))) throw new HttpError(404, 'not_found');
+  return { ok: true, order: publicOrder(o, c) };
 }
 
 async function orderAction(req: VercelRequest) {
   method(req, 'POST');
-  const user = requireUser(req);
+  const c = requireCustomer(req);
+  const by = c.user?.id;
   const d = await requireDb();
   const b = body(req);
   const o = await getOrder(d, str(b.id, 20));
-  if (!o || o.userId !== user.id) throw new HttpError(404, 'not_found');
+  if (!o || !ownsOrder(o, c)) throw new HttpError(404, 'not_found');
   const s = await loadSettings(d);
   const url = appUrl(req);
 
   if (b.action === 'cancel') {
     if (o.paid || !['pending_payment', 'new'].includes(o.status)) throw new HttpError(409, 'cannot_cancel');
-    const u = await setOrderStatus(d, o.id, o.status, 'cancelled', user.id);
+    const u = await setOrderStatus(d, o.id, o.status, 'cancelled', by);
     if (!u) throw new HttpError(409, 'changed');
     if (o.status === 'new') {
       waitUntil(
@@ -194,10 +220,10 @@ async function orderAction(req: VercelRequest) {
         })(),
       );
     }
-    return { ok: true, order: publicOrder(u) };
+    return { ok: true, order: publicOrder(u, c) };
   }
   if (b.action === 'pay') {
-    if (o.status !== 'pending_payment' || !s.pub.payments.online) throw new HttpError(409, 'cannot_pay');
+    if (o.status !== 'pending_payment' || !s.pub.payments.online || !c.user) throw new HttpError(409, 'cannot_pay');
     try {
       return { ok: true, invoiceUrl: await createInvoiceLink(o, s.stored.shopName, paymentToken(s.priv)) };
     } catch (e) {
@@ -207,22 +233,22 @@ async function orderAction(req: VercelRequest) {
   }
   if (b.action === 'cash') {
     if (o.status !== 'pending_payment' || !s.pub.payments.cash) throw new HttpError(409, 'cannot_cash');
-    const u = await setOrderStatus(d, o.id, 'pending_payment', 'new', user.id, { payMethod: 'cash' });
+    const u = await setOrderStatus(d, o.id, 'pending_payment', 'new', by, { payMethod: 'cash' });
     if (!u) throw new HttpError(409, 'changed');
     waitUntil(afterNewOrder(d, u, url).catch((e) => console.error('after order', e)));
-    return { ok: true, order: publicOrder(u) };
+    return { ok: true, order: publicOrder(u, c) };
   }
   if (b.action === 'received' || b.action === 'not_received') {
     const r = b.action === 'received' ? await confirmReceipt(d, o, 'app') : await reportNotReceived(d, o, 'app');
     if (r.changed) waitUntil(afterReceipt(d, r.order, b.action === 'received' ? 'received' : 'issue').catch((e) => console.error('receipt', e)));
-    return { ok: true, order: publicOrder(r.order) };
+    return { ok: true, order: publicOrder(r.order, c) };
   }
   throw new HttpError(400, 'action');
 }
 
 async function promoCheck(req: VercelRequest) {
   method(req, 'POST');
-  requireUser(req);
+  requireCustomer(req);
   const d = await requireDb();
   const b = body(req);
   const raw: any[] = Array.isArray(b.items) ? b.items.slice(0, 50) : [];
@@ -253,6 +279,59 @@ async function media(req: VercelRequest, res: VercelResponse) {
   return undefined;
 }
 
+/* ---------------- qidiruv tizimlari (Google) ---------------- */
+
+const xmlEsc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** /sitemap.xml — bosh sahifa va har bir mahsulot sahifasi (rasmlari bilan) */
+async function sitemap(req: VercelRequest, res: VercelResponse) {
+  method(req, 'GET', 'HEAD');
+  const base = appUrl(req);
+  const data = await publicCatalog();
+  const abs = (u?: string) => {
+    if (!u) return '';
+    try {
+      const x = new URL(u, base + '/');
+      return x.protocol === 'https:' || x.protocol === 'http:' ? x.href : '';
+    } catch {
+      return '';
+    }
+  };
+  const urls = [
+    `  <url><loc>${xmlEsc(base + '/')}</loc><changefreq>daily</changefreq></url>`,
+    ...data.products.map((p) => {
+      const imgs = [...new Set(p.images.map((i) => abs(i.url)).filter(Boolean))].slice(0, 5);
+      return (
+        `  <url><loc>${xmlEsc(`${base}/?p=${encodeURIComponent(p.id)}`)}</loc>` +
+        imgs.map((i) => `<image:image><image:loc>${xmlEsc(i)}</image:loc></image:image>`).join('') +
+        `</url>`
+      );
+    }),
+  ];
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+  res.setHeader('CDN-Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+  res.status(200).send(
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+      `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n` +
+      urls.join('\n') +
+      `\n</urlset>\n`,
+  );
+  return undefined;
+}
+
+/** /robots.txt — hamma sahifalar ochiq, faqat xizmat manzillari yopiq */
+async function robots(req: VercelRequest, res: VercelResponse) {
+  method(req, 'GET', 'HEAD');
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+  res.setHeader('CDN-Cache-Control', 'public, s-maxage=86400');
+  res
+    .status(200)
+    .send(['User-agent: *', 'Allow: /', 'Disallow: /api/admin', 'Disallow: /api/bot', 'Disallow: /api/setup', '', `Sitemap: ${appUrl(req)}/sitemap.xml`, ''].join('\n'));
+  return undefined;
+}
+
 const routes: Record<string, (req: VercelRequest, res: VercelResponse) => Promise<unknown>> = {
   catalog,
   order: (req, res) => (req.method === 'POST' ? createOrder(req) : oneOrder(req, res)),
@@ -261,6 +340,8 @@ const routes: Record<string, (req: VercelRequest, res: VercelResponse) => Promis
   promo: promoCheck,
   me,
   media,
+  sitemap,
+  robots,
 };
 
 export default handle(async (req, res) => {

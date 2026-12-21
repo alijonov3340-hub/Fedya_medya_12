@@ -51,7 +51,7 @@ function route(e: StackEntry) {
     case 'checkout':
       return <Checkout />;
     case 'success':
-      return <Success id={e.id} paid={e.paid} />;
+      return <Success id={e.id} paid={e.paid} tg={e.tg} />;
     case 'orders':
       return <Orders />;
     case 'order':

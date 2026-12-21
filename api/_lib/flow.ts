@@ -8,12 +8,14 @@ import type { Courier, Order, OrderStatus, ReceiptMark } from '../../shared/type
 import { type Db, kvGet, kvSet } from './db.js';
 import { getOrder, loadSettings, setOrderStatus, updateOrder } from './data.js';
 import { HttpError } from './http.js';
-import { notifyAdmins, notifyCustomer, panelButton, refreshAdminMessages, sendAdminOrder } from './notify.js';
+import { customerContact, notifyAdmins, notifyCustomer, panelButton, refreshAdminMessages, sendAdminOrder } from './notify.js';
 import { esc } from './tg.js';
 
 export type OrderX = Order & { adminMsgs?: { chat: string; id: number }[] };
 
 const now = () => new Date().toISOString();
+/** Tarixda "kim" — mijozning Telegram ID si (saytdagi, Telegram'siz mijozda — yozilmaydi) */
+const byCustomer = (o: Order) => o.userId || undefined;
 
 /* ---------------- holat va yangi buyurtma ---------------- */
 
@@ -77,13 +79,13 @@ export async function confirmReceipt(d: Db, o: Order, via: ReceiptMark['via']): 
   if (o.status !== 'shipping' && o.status !== 'delivered') throw new HttpError(409, 'cannot_receive');
   const mark: ReceiptMark = { at: now(), via };
   let u: OrderX | null = null;
-  if (o.status === 'shipping') u = await setOrderStatus(d, o.id, 'shipping', 'delivered', o.userId, { data: { received: mark } });
+  if (o.status === 'shipping') u = await setOrderStatus(d, o.id, 'shipping', 'delivered', byCustomer(o), { data: { received: mark } });
   if (!u) {
     // allaqachon "Yetkazildi" (yoki shu lahzada admin o'zgartirdi)
     u = await updateOrder(d, o.id, {
       set: { received: mark },
       unset: ['receiveIssue'],
-      event: { status: 'received', at: mark.at, by: o.userId },
+      event: { status: 'received', at: mark.at, by: byCustomer(o) },
       status: ['delivered'],
     });
   }
@@ -103,7 +105,7 @@ export async function reportNotReceived(d: Db, o: Order, via: ReceiptMark['via']
   const mark: ReceiptMark = { at: now(), via };
   const u = await updateOrder(d, o.id, {
     set: { receiveIssue: mark },
-    event: { status: 'issue', at: mark.at, by: o.userId },
+    event: { status: 'issue', at: mark.at, by: byCustomer(o) },
     status: ['delivered'],
   });
   if (!u || u.received) throw new HttpError(409, 'cannot_receive');
@@ -119,14 +121,15 @@ export async function afterReceipt(d: Db, u: OrderX, kind: 'received' | 'issue')
     await notifyAdmins(d, `🤝 <b>#${esc(u.id)}</b> — mijoz buyurtmani olganini tasdiqladi.\n${who}`);
     return;
   }
-  const contact = u.customer.username ? `https://t.me/${u.customer.username}` : `tg://user?id=${u.userId}`;
+  const contact = customerContact(u);
   const panel = panelButton(u);
+  const row = [...(contact ? [{ text: '💬 Mijozga yozish', url: contact }] : []), ...(panel ? [panel] : [])];
   await notifyAdmins(
     d,
     `⚠️ <b>#${esc(u.id)} — mijoz buyurtmani olmaganini aytdi!</b>\n${who}\n` +
       (u.courier ? `🛵 Yetkazib beruvchi: ${esc(u.courier.name || '—')}${u.courier.phone ? ` · ${esc(u.courier.phone)}` : ''}\n` : '') +
       `\nTezda bog'laning. Masala hal bo'lgach, panelda «Hal qilindi» tugmasini bosing.`,
-    [[{ text: '💬 Mijozga yozish', url: contact }, ...(panel ? [panel] : [])]],
+    row.length ? [row] : [],
   );
 }
 

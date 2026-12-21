@@ -191,6 +191,13 @@ export interface Order {
   received?: ReceiptMark | null;
   /** mijoz buyurtmani olmaganini aytdi (admin hal qilguncha) */
   receiveIssue?: ReceiptMark | null;
+  /**
+   * Saytdan (oddiy brauzerdan, Telegram'siz) berilgan buyurtma: mijoz brauzeridagi maxfiy kalitning xeshi.
+   * Bunday buyurtmada userId = 0, mijoz botdagi havola orqali Telegram'ini ulagach — uning Telegram ID si.
+   */
+  web?: string;
+  /** Saytdagi mijoz uchun: chekni Telegram'da olish havolasi (`https://t.me/<bot>?start=<tgStart>`), faqat egasiga */
+  tgStart?: string;
 }
 
 export interface CartLine { id: string; size: string; color: string; qty: number }

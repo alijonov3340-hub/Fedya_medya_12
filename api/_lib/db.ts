@@ -32,7 +32,7 @@ function create(): Db | null {
   };
 }
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 const DDL = [
   `create table if not exists kv (
@@ -67,6 +67,8 @@ const DDL = [
   `delete from kv where key in ('sms:token', 'sms:alert')`,
   `update kv set value = value - 'sms' where key = 'private' and value->'sms' is not null`,
   `update orders set data = data - 'sms' where data->'sms' is not null`,
+  // 3: saytdan (Telegram'siz) berilgan buyurtmalar — brauzer kaliti bo'yicha tez topish
+  `create index if not exists orders_web_idx on orders ((data->>'web'), created_at desc) where data ? 'web'`,
 ];
 
 async function seed(d: Db) {

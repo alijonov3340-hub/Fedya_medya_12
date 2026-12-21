@@ -234,6 +234,45 @@ export async function recentOrderCount(d: Db, userId: number, minutes = 60): Pro
   return Number(r[0]?.n || 0);
 }
 
+/** Saytdagi mijozning buyurtmalari (brauzer kaliti xeshi bo'yicha) */
+export async function webOrders(d: Db, web: string, limit = 50): Promise<Order[]> {
+  const r = await d.query<OrderRow>(`select ${COLS} from orders where data ? 'web' and data->>'web' = $1 order by created_at desc limit $2`, [web, limit]);
+  return r.map(rowToOrder);
+}
+
+/** Oxirgi soatda saytdan kelgan buyurtmalar: shu brauzerdan, shu IP dan va jami */
+export async function recentWebOrders(d: Db, web: string, ipH: string, minutes = 60) {
+  const r = await d.query<{ by_key: unknown; by_ip: unknown; total: unknown }>(
+    `select count(*) filter (where data->>'web' = $1) as by_key,
+            count(*) filter (where $2 <> '' and data->>'ipH' = $2) as by_ip,
+            count(*) as total
+     from orders where data ? 'web' and created_at > now() - ($3::int * interval '1 minute')`,
+    [web, ipH, minutes],
+  );
+  return { byKey: Number(r[0]?.by_key || 0), byIp: Number(r[0]?.by_ip || 0), total: Number(r[0]?.total || 0) };
+}
+
+/**
+ * Saytdagi buyurtmani Telegram foydalanuvchisiga ulaydi (faqat hali hech kimga ulanmagan bo'lsa).
+ * Shundan keyin holat haqidagi xabarlar unga bot orqali boradi.
+ */
+export async function linkWebOrder(
+  d: Db,
+  id: string,
+  user: { id: number; username?: string; first_name?: string; last_name?: string },
+): Promise<Order | null> {
+  const tgName = [user.first_name, user.last_name].filter(Boolean).join(' ');
+  const r = await d.query<OrderRow>(
+    `update orders set user_id = $2,
+        data = jsonb_set(data, '{customer}', coalesce(data->'customer', '{}'::jsonb) || $3::jsonb) || jsonb_build_object('linkedAt', to_jsonb(now())),
+        updated_at = now()
+     where id = $1 and user_id = 0 and data ? 'web'
+     returning ${COLS}`,
+    [id, user.id, JSON.stringify({ ...(user.username ? { username: user.username } : {}), tgName })],
+  );
+  return r[0] ? rowToOrder(r[0]) : null;
+}
+
 export type OrderFilter = 'all' | 'new' | 'active' | 'delivered' | 'cancelled' | 'unpaid' | 'issues';
 
 /** Mijoz "olmadim" degan va hali hal qilinmagan buyurtmalar */

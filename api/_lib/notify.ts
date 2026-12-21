@@ -37,12 +37,15 @@ export function adminText(o: Order, shopName: string): string {
     o.payMethod === 'online'
       ? `💳 To'lov: onlayn — ${o.paid ? "✅ <b>to'langan</b>" : "⏳ to'lanmagan"}`
       : `💵 To'lov: naqd, qabul qilganda${o.paid ? " — ✅ <b>to'langan</b>" : ''}`;
-  const tgLine = o.customer.username
+  const tgUser = o.customer.username
     ? `@${esc(o.customer.username)}`
     : `<a href="tg://user?id=${o.userId}">${esc(o.customer.tgName || 'profil')}</a>`;
+  const tgLine = !o.userId
+    ? `🌐 <b>Saytdan berilgan</b> — mijoz Telegram'ini ulamagan, telefon orqali bog'laning`
+    : `${o.web ? '🌐 Saytdan · ' : ''}Telegram: ${tgUser} (ID <code>${o.userId}</code>)`;
   return [
     head,
-    `<i>${esc(fmtDate(o.createdAt))} · ${esc(shopName)}</i>`,
+    `<i>${esc(fmtDate(o.createdAt))} · ${esc(shopName)}${o.web ? ' · 🌐 sayt' : ''}</i>`,
     '',
     ...lines,
     '',
@@ -64,7 +67,7 @@ export function adminText(o: Order, shopName: string): string {
       ? `🛵 Yetkazib beruvchi: <b>${esc(o.courier.name || '—')}</b>${o.courier.phone ? ` · ${esc(o.courier.phone)}` : ''}${o.courier.note ? `\n    ${esc(o.courier.note)}` : ''}`
       : null,
     '',
-    `Telegram: ${tgLine} (ID <code>${o.userId}</code>)`,
+    tgLine,
     `Holat: ${STATUS_EMOJI[o.status]} <b>${esc(pick(STATUS_TEXT[o.status], 'uz'))}</b>`,
     o.received
       ? `🤝 Mijoz qabul qilganini tasdiqladi · ${esc(fmtDate(o.received.at))}`
@@ -75,6 +78,10 @@ export function adminText(o: Order, shopName: string): string {
     .filter((l) => l !== null)
     .join('\n');
 }
+
+/** Mijozga Telegram'da yozish havolasi (saytdan berilgan va Telegram ulanmagan buyurtmada — yo'q) */
+export const customerContact = (o: Order): string | null =>
+  o.customer.username ? `https://t.me/${o.customer.username}` : o.userId ? `tg://user?id=${o.userId}` : null;
 
 /** Admin panelda shu buyurtmani ochadigan tugma (faqat https manzilda) */
 export function panelButton(o: Order, text = '⚙️ Panelda ochish'): Btn | null {
@@ -98,9 +105,10 @@ export function adminKeyboard(o: Order, confirmCancel = false): Kb {
   if (o.payMethod === 'cash' && !o.paid && (o.status === 'shipping' || o.status === 'delivered')) {
     rows.push([{ text: "💵 To'lov olindi", callback_data: `p:${o.id}` }]);
   }
-  const contact = o.customer.username ? `https://t.me/${o.customer.username}` : `tg://user?id=${o.userId}`;
+  const contact = customerContact(o);
   const panel = panelButton(o);
-  rows.push([{ text: '💬 Mijozga yozish', url: contact }, ...(panel ? [panel] : [])]);
+  const last = [...(contact ? [{ text: '💬 Mijozga yozish', url: contact }] : []), ...(panel ? [panel] : [])];
+  if (last.length) rows.push(last);
   return rows;
 }
 
@@ -182,7 +190,7 @@ export async function refreshAdminMessages(o: Order & { adminMsgs?: { chat: stri
 
 /* ---------------- mijozga xabarlar ---------------- */
 
-type CustomerEvent = 'new' | 'paid' | OrderStatus | 'courier';
+type CustomerEvent = 'new' | 'paid' | OrderStatus | 'courier' | 'linked';
 type Fn = (o: Order, extra: { phone: string }) => string;
 
 const L: Record<Lang, Record<'courier' | 'yes' | 'no' | 'got' | 'btn', string>> = {
@@ -207,10 +215,10 @@ function courierBlock(o: Order, lang: Lang): string {
 
 const T: Record<Lang, Record<CustomerEvent | 'receivedDone' | 'issueDone', Fn>> = {
   uz: {
-    new: (o) =>
-      `✅ <b>Buyurtmangiz qabul qilindi!</b>\nBuyurtma raqami: <b>#${o.id}</b>\n\n${itemsList(o, 'uz')}\n\nJami: <b>${formatSum(o.total, 'uz')}</b>\n` +
-      `To'lov: ${o.payMethod === 'online' ? "onlayn — to'langan ✅" : 'naqd, qabul qilganda'}\n\nOperatorimiz tez orada siz bilan bog'lanadi.`,
-    paid: (o) => `💳 <b>To'lov qabul qilindi!</b>\nBuyurtma <b>#${o.id}</b> · ${formatSum(o.total, 'uz')}\n\n${itemsList(o, 'uz')}\n\nOperatorimiz tez orada siz bilan bog'lanadi.`,
+    new: (o) => `✅ <b>Buyurtmangiz qabul qilindi!</b>\n\n${receipt(o, 'uz')}\n\nOperatorimiz tez orada siz bilan bog'lanadi.`,
+    paid: (o) => `💳 <b>To'lov qabul qilindi!</b>\n\n${receipt(o, 'uz')}\n\nOperatorimiz tez orada siz bilan bog'lanadi.`,
+    linked: (o) =>
+      `🔗 <b>Saytdagi buyurtmangiz Telegram'ga ulandi.</b>\n\n${receipt(o, 'uz', true)}\n\n🔔 Buyurtma holati o'zgarsa, shu yerga xabar keladi.`,
     pending_payment: () => '',
     confirmed: (o) => `✅ Buyurtmangiz <b>#${o.id}</b> tasdiqlandi. Tez orada yo'lga chiqadi.`,
     shipping: (o) =>
@@ -227,10 +235,10 @@ const T: Record<Lang, Record<CustomerEvent | 'receivedDone' | 'issueDone', Fn>> 
       `${x.phone ? `\n📞 ${esc(x.phone)}` : ''}\n\nBuyurtmani olsangiz, pastdagi tugmani bosing.`,
   },
   ru: {
-    new: (o) =>
-      `✅ <b>Ваш заказ принят!</b>\nНомер заказа: <b>#${o.id}</b>\n\n${itemsList(o, 'ru')}\n\nИтого: <b>${formatSum(o.total, 'ru')}</b>\n` +
-      `Оплата: ${o.payMethod === 'online' ? 'онлайн — оплачено ✅' : 'наличными при получении'}\n\nНаш оператор скоро свяжется с вами.`,
-    paid: (o) => `💳 <b>Оплата получена!</b>\nЗаказ <b>#${o.id}</b> · ${formatSum(o.total, 'ru')}\n\n${itemsList(o, 'ru')}\n\nНаш оператор скоро свяжется с вами.`,
+    new: (o) => `✅ <b>Ваш заказ принят!</b>\n\n${receipt(o, 'ru')}\n\nНаш оператор скоро свяжется с вами.`,
+    paid: (o) => `💳 <b>Оплата получена!</b>\n\n${receipt(o, 'ru')}\n\nНаш оператор скоро свяжется с вами.`,
+    linked: (o) =>
+      `🔗 <b>Ваш заказ с сайта привязан к Telegram.</b>\n\n${receipt(o, 'ru', true)}\n\n🔔 Когда статус заказа изменится, мы напишем сюда.`,
     pending_payment: () => '',
     confirmed: (o) => `✅ Ваш заказ <b>#${o.id}</b> подтверждён. Скоро отправим.`,
     shipping: (o) => `🚚 Ваш заказ <b>#${o.id}</b> в пути!${courierBlock(o, 'ru')}\n\nКогда получите заказ, подтвердите это кнопкой ниже.`,
@@ -246,10 +254,10 @@ const T: Record<Lang, Record<CustomerEvent | 'receivedDone' | 'issueDone', Fn>> 
       `${x.phone ? `\n📞 ${esc(x.phone)}` : ''}\n\nЕсли получите заказ — нажмите кнопку ниже.`,
   },
   en: {
-    new: (o) =>
-      `✅ <b>Your order is placed!</b>\nOrder number: <b>#${o.id}</b>\n\n${itemsList(o, 'en')}\n\nTotal: <b>${formatSum(o.total, 'en')}</b>\n` +
-      `Payment: ${o.payMethod === 'online' ? 'online — paid ✅' : 'cash on delivery'}\n\nOur operator will contact you shortly.`,
-    paid: (o) => `💳 <b>Payment received!</b>\nOrder <b>#${o.id}</b> · ${formatSum(o.total, 'en')}\n\n${itemsList(o, 'en')}\n\nOur operator will contact you shortly.`,
+    new: (o) => `✅ <b>Your order is placed!</b>\n\n${receipt(o, 'en')}\n\nOur operator will contact you shortly.`,
+    paid: (o) => `💳 <b>Payment received!</b>\n\n${receipt(o, 'en')}\n\nOur operator will contact you shortly.`,
+    linked: (o) =>
+      `🔗 <b>Your website order is now linked to Telegram.</b>\n\n${receipt(o, 'en', true)}\n\n🔔 We'll message you here when the order status changes.`,
     pending_payment: () => '',
     confirmed: (o) => `✅ Your order <b>#${o.id}</b> is confirmed and will ship soon.`,
     shipping: (o) => `🚚 Your order <b>#${o.id}</b> is on its way!${courierBlock(o, 'en')}\n\nOnce you receive it, please confirm with the button below.`,
@@ -266,9 +274,61 @@ const T: Record<Lang, Record<CustomerEvent | 'receivedDone' | 'issueDone', Fn>> 
   },
 };
 
-function itemsList(o: Order, lang: Lang) {
-  return o.items
-    .map((l) => `• ${esc(pick(l.name, lang))} — ${esc(pick(l.colorName, lang))}, ${esc(l.size)} × ${l.qty}`)
+const RC: Record<
+  Lang,
+  Record<'title' | 'goods' | 'discount' | 'delivery' | 'total' | 'pay' | 'cash' | 'online' | 'paid' | 'status' | 'free' | 'operator' | 'city' | 'post', string> & {
+    more: (n: number) => string;
+  }
+> = {
+  uz: {
+    title: 'Buyurtma cheki', goods: 'Mahsulotlar', discount: 'Chegirma', delivery: 'Yetkazib berish', total: 'Jami', pay: "To'lov",
+    cash: 'naqd, qabul qilganda', online: 'onlayn', paid: "to'langan ✅", status: 'Holat', free: 'bepul', operator: 'operator aytadi',
+    city: 'Buxoro viloyati, Peshku tumani — kuryer', post: 'pochta', more: (n) => `… yana ${n} ta mahsulot`,
+  },
+  ru: {
+    title: 'Чек заказа', goods: 'Товары', discount: 'Скидка', delivery: 'Доставка', total: 'Итого', pay: 'Оплата',
+    cash: 'наличными при получении', online: 'онлайн', paid: 'оплачено ✅', status: 'Статус', free: 'бесплатно', operator: 'уточнит оператор',
+    city: 'Бухарская область, Пешкунский район — курьер', post: 'почта', more: (n) => `… и ещё ${n} шт.`,
+  },
+  en: {
+    title: 'Order receipt', goods: 'Items', discount: 'Discount', delivery: 'Delivery', total: 'Total', pay: 'Payment',
+    cash: 'cash on delivery', online: 'online', paid: 'paid ✅', status: 'Status', free: 'free', operator: 'operator will confirm',
+    city: 'Peshku district, Bukhara region — courier', post: 'post', more: (n) => `… and ${n} more`,
+  },
+};
+
+/** Mijozga yuboriladigan chek: mahsulotlar, narxlar, yetkazish va to'lov (Telegram xabari 4096 belgidan oshmasin) */
+function receipt(o: Order, lang: Lang, withStatus = false): string {
+  const r = RC[lang];
+  const MAX = 20;
+  const lines = o.items
+    .slice(0, MAX)
+    .map(
+      (l, i) =>
+        `${i + 1}. ${esc(pick(l.name, lang))}\n    ${esc(pick(l.colorName, lang))} · ${esc(l.size)} · ${l.qty} × ${formatSum(l.price, lang)} = <b>${formatSum(l.price * l.qty, lang)}</b>`,
+    );
+  if (o.items.length > MAX) lines.push(r.more(o.items.length - MAX));
+  const fee = o.deliveryFee == null ? r.operator : o.deliveryFee === 0 ? r.free : formatSum(o.deliveryFee, lang);
+  const ri = REGIONS.findIndex((x) => x.uz === o.delivery.region);
+  const region = ri >= 0 ? pick(REGIONS[ri], lang) : o.delivery.region || '';
+  return [
+    `🧾 <b>${r.title} #${esc(o.id)}</b>`,
+    `<i>${esc(fmtDate(o.createdAt))}</i>`,
+    '',
+    ...lines,
+    '',
+    `${r.goods}: ${formatSum(o.subtotal, lang)}`,
+    o.discount ? `${r.discount}${o.promo ? ` (${esc(o.promo)})` : ''}: −${formatSum(o.discount, lang)}` : null,
+    `${r.delivery}: ${fee}`,
+    `💰 <b>${r.total}: ${formatSum(o.total, lang)}</b>`,
+    `${o.payMethod === 'online' ? '💳' : '💵'} ${r.pay}: ${o.payMethod === 'online' ? r.online : r.cash}${o.paid ? ` — ${r.paid}` : ''}`,
+    '',
+    `👤 ${esc(o.customer.name)} · 📞 ${esc(o.customer.phone)}`,
+    o.delivery.method === 'city' ? `🚚 ${r.city}` : `📮 ${esc(region)} — ${r.post}`,
+    `📍 ${esc(o.delivery.address)}`,
+    withStatus ? `\n${r.status}: ${STATUS_EMOJI[o.status]} <b>${esc(pick(STATUS_TEXT[o.status], lang))}</b>` : null,
+  ]
+    .filter((x) => x !== null)
     .join('\n');
 }
 
@@ -294,6 +354,8 @@ export function customerKeyboard(o: Order, url: string): Kb {
 }
 
 export async function notifyCustomer(o: Order, event: CustomerEvent, url: string, phone: string) {
+  // saytdan berilgan va Telegram'i ulanmagan buyurtma: botdan yozadigan joy yo'q
+  if (!o.userId) return;
   const lang = langOf(o);
   const text = T[lang][event]?.(o, { phone });
   if (!text) return;

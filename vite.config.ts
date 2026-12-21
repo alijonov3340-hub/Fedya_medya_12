@@ -1,6 +1,10 @@
 import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { readFileSync } from 'node:fs';
+
+/** vercel.json dagi oddiy rewrite'lar (masalan /sitemap.xml → /api/app?r=sitemap) lokalda ham ishlasin */
+const REWRITES: { source: string; destination: string }[] = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')).rewrites || [];
 
 /**
  * Lokal ishga tushirish (`npm run dev`): /api/* so'rovlarini Vercel funksiyalari kabi bajaradi.
@@ -26,6 +30,8 @@ function localApi(): Plugin {
     })());
 
   const handler = (server: ViteDevServer) => async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    const rw = REWRITES.find((r) => r.source === req.url?.split('?')[0]);
+    if (rw) req.url = rw.destination;
     if (!req.url?.startsWith('/api/')) return next();
     const url = new URL(req.url, 'http://localhost');
     const name = url.pathname.replace(/^\/api\//, '').replace(/\/$/, '');

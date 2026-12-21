@@ -2,8 +2,11 @@
 
 Dasturlash bilish shart emas. Hamma ishlar Telegram va brauzer orqali qilinadi.
 
-**Ilovangiz manzili:** https://alif-market-rho.vercel.app
+**Ilovangiz manzili (sayt ham shu):** https://alif-market-rho.vercel.app
 **Botingiz:** [@Aylankiyim_bot](https://t.me/Aylankiyim_bot)
+
+Do'kon ikki joyda ishlaydi: **Telegram'da** (bot orqali) va **oddiy sayt** sifatida — Google, Chrome yoki
+istalgan brauzerda (pastda: «Saytdan buyurtma»). Ikkala joydan kelgan buyurtma ham sizga botga keladi.
 
 Ilova Vercel'ga joylangan va bot unga **avtomatik ulangan**: webhook, chap pastdagi **"Do'kon"** tugmasi,
 buyruqlar (`/start`, `/orders`, `/help`) va bot tavsifi allaqachon sozlangan.
@@ -99,6 +102,37 @@ Mijoz o'z buyurtmalarini ilovadagi **Profil → Mening buyurtmalarim** yoki botd
 
 ---
 
+## Saytdan buyurtma (Google, Chrome va boshqa brauzerlar)
+
+Do'kon oddiy sayt sifatida ham ochiladi: **https://alif-market-rho.vercel.app** — Telegram shart emas.
+Bu havolani Instagram, Facebook, WhatsApp'ga qo'yishingiz yoki xaridorga yuborishingiz mumkin.
+
+- Xaridor saytda mahsulot tanlaydi, savatga qo'shadi va **ismi, telefoni, manzili** bilan buyurtma beradi.
+- Saytda to'lov faqat **naqd** (qabul qilganda). Click / Payme orqali onlayn to'lov faqat Telegram ilovasida ishlaydi.
+- **Buyurtma cheki sizga botga keladi** — Telegram'dagi buyurtmalar kabi **"🛍 Yangi buyurtma"** xabari.
+  Saytdan kelganida xabarda **"🌐 sayt"** belgisi turadi. Qabul qilish, yo'lga chiqarish va boshqa tugmalar bir xil ishlaydi.
+- Saytdagi xaridorning Telegram'i bo'lmasligi mumkin, shuning uchun xabarda "Mijozga yozish" tugmasi bo'lmaydi —
+  xaridorga **telefon orqali** bog'laning (raqam xabarda yozilgan).
+- Buyurtmadan keyin xaridorga **"Chekni Telegram'da oling"** tugmasi chiqadi. Bossa, bot unga chekni yuboradi,
+  keyingi xabarlar ("tasdiqlandi", "yo'lga chiqdi", "oldingizmi?") ham unga botda keladi.
+  Sizning buyurtma xabaringizda esa uning Telegram nomi paydo bo'ladi va "Mijozga yozish" tugmasi qaytadi.
+- Xaridor o'z buyurtmalarini saytdagi **"Buyurtmalarim"** bo'limida ko'radi (shu telefon/brauzerda saqlanadi)
+  va u yerda **"Buyurtmani oldim / Olmadim"** ni ham bosa oladi.
+- Soxta buyurtmalardan himoya: bitta brauzerdan soatiga 5 ta, bitta internet manzildan 10 ta,
+  saytdan jami soatiga 60 tagacha buyurtma qabul qilinadi.
+
+### Google'da chiqishi
+- Saytga Google uchun nom, tavsif va mahsulotlar ro'yxati qo'shilgan
+  (**https://alif-market-rho.vercel.app/sitemap.xml**). Havola ulashilganda do'kon rasmi chiqadi.
+- Google yangi saytni odatda **bir necha kundan bir necha haftagacha** topadi. Tezlashtirish uchun:
+  1. Sayt havolasini Instagram profilingizga, Telegram kanalingizga va boshqa sahifalaringizga qo'ying.
+  2. (Ixtiyoriy) **Google Search Console** (search.google.com/search-console) → **"URL prefiksi"** →
+     `https://alif-market-rho.vercel.app` → tasdiqlash usuli **"HTML teg"** → berilgan kodni Claude'ga yuboring,
+     u saytga qo'shadi. Tasdiqlangach, **"Sitemaplar"** bo'limida `sitemap.xml` deb yozib yuboring.
+  3. Do'koningiz Google Xaritalarda bo'lsa (Google Biznes profili), u yerga ham sayt havolasini qo'ying.
+
+---
+
 ## Onlayn to'lovni ulash (Click / Payme)
 
 Hozir faqat **naqd to'lov** (qabul qilganda) yoqilgan. Onlayn to'lov Telegram ichida, karta orqali bo'ladi,
@@ -136,6 +170,10 @@ Avval botga `/start` yozganingizni tekshiring (bot sizga yoza olishi uchun). Key
 **https://alif-market-rho.vercel.app/api/setup** ni oching — hamma qatorda ✅ bo'lishi kerak.
 Asosiy admin ID si Vercel → loyiha `alif-market` → **Settings** → **Environment Variables** → `ADMIN_CHAT_ID` da turadi.
 Telegram ID'ingizni bilish uchun botga `/id` yozing. O'zgartirsangiz: **Deployments** → oxirgi deploy → **⋯** → **Redeploy**.
+
+**Saytdan kelgan buyurtmani qanday ajrataman?**
+Bot xabarida **"🌐 sayt"** belgisi va **"Saytdan berilgan"** qatori bo'ladi. Xaridor chekni Telegram'da olsa,
+o'sha qatorda uning Telegram nomi chiqadi. Admin panelda ham buyurtma oddiy buyurtmalar qatorida turadi.
 
 **Mahsulot, narx, rasm, banner, telefon raqamni qanday o'zgartiraman?**
 Hammasi admin panelda (3-qadam). Kod o'zgartirish shart emas. O'zgarish darhol do'konda ko'rinadi.

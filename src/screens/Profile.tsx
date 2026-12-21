@@ -6,7 +6,7 @@ import { Screen } from '../components/Screen';
 import { ListItem, OptionList, Sheet, TopBar } from '../components/ui';
 import { LANG_NAMES, useT } from '../i18n';
 import { navigate } from '../lib/router';
-import { addToHomeScreen, canAddToHome, copyText, haptic, homeScreenStatus, openExternal, openTgLink, tgUser } from '../lib/telegram';
+import { addToHomeScreen, canAddToHome, copyText, haptic, homeScreenStatus, inTelegram, openExternal, openTgLink, tgUser } from '../lib/telegram';
 import { setState, type ThemePref, toast, useStore } from '../store';
 
 export const APP_VERSION = '2.0';
@@ -94,6 +94,14 @@ export function Profile() {
         <ListItem icon="info" label={t.about} onClick={() => navigate.push({ name: 'about' })} />
         {s?.phone && <ListItem icon="phone" label={t.call} hint={s.phone} onClick={() => callShop(s.phone, t.copied)} />}
         {s?.telegram && <ListItem icon="send" label={t.write_tg} value={`@${s.telegram}`} onClick={() => openTgLink(`https://t.me/${s.telegram}`)} />}
+        {!inTelegram && s?.bot.username && (
+          <ListItem
+            icon="send"
+            label={t.open_bot}
+            value={`@${s.bot.username}`}
+            onClick={() => openTgLink(`https://t.me/${s.bot.username}${s.bot.mainApp ? '?startapp' : ''}`)}
+          />
+        )}
         {s?.instagram && <ListItem icon="instagram" label={t.instagram} value={`@${s.instagram}`} onClick={() => openExternal(`https://instagram.com/${s.instagram}`)} />}
       </div>
 

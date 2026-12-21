@@ -10,7 +10,7 @@ import { ApiError, api } from '../lib/api';
 import { formatPhoneInput, phoneValid } from '../lib/format';
 import { navigate } from '../lib/router';
 import {
-  canRequestPhone, haptic, inTelegram, openInvoice, openTgLink, requestPhone, requestWriteAccess, useClosingConfirmation,
+  canRequestPhone, haptic, inTelegram, openInvoice, requestPhone, requestWriteAccess, useClosingConfirmation,
 } from '../lib/telegram';
 import { cartRows, clearCart, promoDiscount, rowsSubtotal, setState, toast, useStore } from '../store';
 
@@ -86,7 +86,10 @@ export function Checkout() {
 
   const methods = (['city', 'region'] as const).filter((m) => s.delivery[m].enabled);
   const dm = methods.includes(method) ? method : methods[0];
-  const payMethod = pay === 'online' && s.payments.online ? 'online' : s.payments.cash ? 'cash' : 'online';
+  // Onlayn to'lov (Telegram to'lov oynasi) faqat Telegram ichida ishlaydi; saytda — naqd
+  const onlineOk = s.payments.online && inTelegram;
+  const payMethod: 'cash' | 'online' | null =
+    pay === 'online' && onlineOk ? 'online' : s.payments.cash ? 'cash' : onlineOk ? 'online' : null;
   const fee = deliveryFee(s, dm, subtotal - discount);
   const totals = calcTotals(subtotal, discount, fee);
 
@@ -112,13 +115,13 @@ export function Checkout() {
       document.querySelector(`[data-field="${Object.keys(e)[0]}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
-    if (!inTelegram) {
+    if (!payMethod) {
       haptic.error();
-      toast(t.open_in_tg, { kind: 'error' });
+      toast(t.web_cash_off, { kind: 'error' });
       return;
     }
     setBusy(true);
-    await requestWriteAccess();
+    if (inTelegram) await requestWriteAccess();
     try {
       const res = await api<{ order: Order; invoiceUrl?: string }>('/api/app?r=order', {
         body: {
@@ -142,7 +145,7 @@ export function Checkout() {
           navigate.replace({ name: 'order', id: res.order.id });
           if (status === 'failed') toast(t.pay_failed, { kind: 'error' });
         }
-      } else navigate.replace({ name: 'success', id: res.order.id });
+      } else navigate.replace({ name: 'success', id: res.order.id, ...(res.order.tgStart ? { tg: res.order.tgStart } : {}) });
     } catch (err) {
       const code = err instanceof ApiError ? err.code : 'network';
       haptic.error();
@@ -160,7 +163,7 @@ export function Checkout() {
     <Screen
       className="checkout"
       bar={
-        <Button block loading={busy} onClick={submit}>
+        <Button block loading={busy} disabled={!payMethod} onClick={submit}>
           {payMethod === 'online' ? t.pay_order : t.place_order}
           <span className="btn-sub">{formatSum(totals.total, lang)}</span>
         </Button>
@@ -168,14 +171,14 @@ export function Checkout() {
     >
       <TopBar title={t.checkout_title} />
 
-      {!inTelegram && (
+      {!payMethod && (
         <div className="notice">
           <Icon name="info" size={20} />
-          <span>{t.open_in_tg}</span>
+          <span>{t.web_cash_off}</span>
           {botLink && (
-            <button type="button" className="link-btn" onClick={() => openTgLink(botLink)}>
+            <a className="link-btn" href={botLink} target="_blank" rel="noopener noreferrer">
               {t.open_bot}
-            </button>
+            </a>
           )}
         </div>
       )}
@@ -269,10 +272,26 @@ export function Checkout() {
           {s.payments.cash && (
             <RadioCard active={payMethod === 'cash'} onClick={() => setPay('cash')} icon={<Icon name="cash" />} title={t.cash} text={t.cash_d} />
           )}
-          {s.payments.online && (
+          {onlineOk && (
             <RadioCard active={payMethod === 'online'} onClick={() => setPay('online')} icon={<Icon name="card" />} title={s.payments.onlineLabel} text={t.online_d} />
           )}
         </div>
+        {!inTelegram && s.payments.online && s.payments.cash && (
+          <p className="pay-note">
+            <Icon name="info" size={16} />
+            <span>
+              {t.web_online_hint(s.payments.onlineLabel)}
+              {botLink && (
+                <>
+                  {' '}
+                  <a className="link-btn" href={botLink} target="_blank" rel="noopener noreferrer">
+                    {t.open_bot}
+                  </a>
+                </>
+              )}
+            </span>
+          </p>
+        )}
       </section>
 
       <section className="card">

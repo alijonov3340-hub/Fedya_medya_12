@@ -9,7 +9,7 @@ export type Collection = 'new' | 'hit' | 'sale';
 export type Route =
   | { name: 'product'; id: string; color?: string }
   | { name: 'checkout' }
-  | { name: 'success'; id: string; paid?: boolean }
+  | { name: 'success'; id: string; paid?: boolean; tg?: string }
   | { name: 'orders' }
   | { name: 'order'; id: string }
   | { name: 'about' }
