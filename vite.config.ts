@@ -38,7 +38,13 @@ function localApi(): Plugin {
       const mod = await server.ssrLoadModule(`/api/${name}.ts`);
       const chunks: Buffer[] = [];
       for await (const c of req) chunks.push(c as Buffer);
-      const raw = Buffer.concat(chunks).toString('utf8');
+      const buf = Buffer.concat(chunks);
+      // Vercel kabi: 4,5 MB dan katta so'rov JSON emas, oddiy matn bilan rad etiladi
+      if (buf.length > 4.5 * 1024 * 1024) {
+        res.statusCode = 413;
+        return res.end('Request Entity Too Large (FUNCTION_PAYLOAD_TOO_LARGE)');
+      }
+      const raw = buf.toString('utf8');
       const vreq = req as any;
       vreq.query = Object.fromEntries(url.searchParams);
       vreq.body = raw && String(req.headers['content-type'] || '').includes('json') ? JSON.parse(raw) : raw || undefined;

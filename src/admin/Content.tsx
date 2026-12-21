@@ -8,7 +8,6 @@ import { Icon } from '../components/Icons';
 import { Img } from '../components/Media';
 import { ProductArt } from '../components/ProductArt';
 import { Button, Sheet } from '../components/ui';
-import { ApiError } from '../lib/api';
 import { formatDate } from '../lib/format';
 import { confirmDialog, haptic } from '../lib/telegram';
 import { BannerCard } from '../screens/Home';
@@ -16,7 +15,7 @@ import { toast } from '../store';
 import { adminError, adminPost, loadAdmin, patchData, refreshShop, sum, useAdmin } from './data';
 import {
   ArtPicker, ART_NAMES, Card, EmptyBox, Field, L10nInput, MoneyInput, MoveButtons, moveItem, Page, Segmented, Select, same, SwitchRow,
-  TextInput, uploadImage, useFilePicker, useLeaveGuard,
+  TextInput, uploadErrorText, uploadImage, useFilePicker, useLeaveGuard,
 } from './kit';
 import { useAdminNav } from './nav';
 
@@ -264,6 +263,7 @@ export function BannerEditor({ id }: { id?: string }) {
   const [err, setErr] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadErr, setUploadErr] = useState<string | null>(null);
   const [artSlot, setArtSlot] = useState<number | null>(null);
   const dirty = !same(d, initial);
   useLeaveGuard(dirty, nav.pop);
@@ -271,11 +271,15 @@ export function BannerEditor({ id }: { id?: string }) {
 
   const pickImage = useFilePicker(async ([f]) => {
     setUploading(true);
+    setUploadErr(null);
     try {
       const img = await uploadImage(f, 'b', false);
       set({ image: img.url });
     } catch (e) {
-      toast(e instanceof ApiError ? adminError(e) : "Rasmni o'qib bo'lmadi. Boshqa rasm tanlang.", { kind: 'error' });
+      const msg = uploadErrorText(e);
+      setUploadErr(msg);
+      toast(msg, { kind: 'error' });
+      haptic.error();
     } finally {
       setUploading(false);
     }
@@ -354,21 +358,29 @@ export function BannerEditor({ id }: { id?: string }) {
         </Field>
         <Field label="Rasm" hint={d.image ? 'Rasm bo\'lsa, matn uning ustida chiqadi.' : 'Ixtiyoriy. Keng (gorizontal) rasm yaxshi chiqadi.'}>
           {d.image ? (
-            <div className="adm-inline-add">
-              <span className="adm-banner-thumb">
+            <div className="adm-banner-image">
+              <span className="adm-banner-preview">
                 <Img src={d.image} />
               </span>
-              <Button size="md" variant="secondary" onClick={pickImage} loading={uploading}>
-                Almashtirish
-              </Button>
-              <Button size="md" variant="ghost" onClick={() => set({ image: null })}>
-                Olib tashlash
-              </Button>
+              <div className="adm-banner-image-actions">
+                <Button size="md" variant="secondary" onClick={pickImage} loading={uploading}>
+                  Almashtirish
+                </Button>
+                <Button size="md" variant="ghost" onClick={() => set({ image: null })}>
+                  Olib tashlash
+                </Button>
+              </div>
             </div>
           ) : (
             <Button size="md" variant="secondary" icon="upload" loading={uploading} onClick={pickImage}>
               Rasm yuklash
             </Button>
+          )}
+          {uploadErr && (
+            <p className="adm-upload-err" role="alert">
+              <Icon name="alert" size={16} />
+              <span>{uploadErr}</span>
+            </p>
           )}
         </Field>
         {!d.image && (

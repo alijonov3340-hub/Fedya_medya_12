@@ -23,7 +23,8 @@ export async function api<T = any>(path: string, opts: { body?: unknown; method?
       signal: ctrl.signal,
     });
   } catch {
-    throw new ApiError('network', 0);
+    // Vaqt tugagani (sekin internet) va aloqa umuman yo'qligi — alohida xatolar
+    throw new ApiError(ctrl.signal.aborted ? 'timeout' : 'network', 0);
   } finally {
     clearTimeout(timer);
   }
@@ -34,7 +35,9 @@ export async function api<T = any>(path: string, opts: { body?: unknown; method?
     /* */
   }
   if (!res.ok || !data || data.ok === false) {
-    throw new ApiError(data?.error || (res.status === 401 ? 'auth' : res.status >= 500 ? 'server' : 'network'), res.status, data);
+    // JSON bo'lmagan javob: 413 — Vercel so'rovni juda katta deb rad etdi
+    const fallback = res.status === 401 ? 'auth' : res.status === 413 ? 'too_large' : res.status >= 500 ? 'server' : 'network';
+    throw new ApiError(data?.error || fallback, res.status, data);
   }
   return data as T;
 }

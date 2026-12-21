@@ -129,6 +129,7 @@ export function refreshShop() {
 
 const ERRORS: Record<string, string> = {
   network: "Internet bilan aloqa yo'q. Qayta urinib ko'ring.",
+  timeout: "Internet sekin — javob kelmadi. Qayta urinib ko'ring.",
   server: "Serverda xatolik. Birozdan so'ng qayta urinib ko'ring.",
   auth: "Telegram orqali kirish tasdiqlanmadi. Ilovani bot orqali qayta oching.",
   forbidden: "Sizda admin huquqi yo'q.",
@@ -150,6 +151,7 @@ const ERRORS: Record<string, string> = {
   token_invalid: "Token ishlamadi: Telegram uni qabul qilmadi. Tokenni tekshirib, qayta kiriting.",
   too_large: 'Rasm juda katta (3 MB dan oshmasin).',
   not_image: 'Bu fayl rasm emas (JPG, PNG yoki WEBP bo\'lsin).',
+  broken: "Rasm fayli buzilgan. Boshqa rasm tanlang.",
   no_file: 'Rasm tanlanmadi.',
   bot_unknown: "Bot hali ulanmagan. Avval «Bot» bo'limida botni ulang.",
   env_admin: "Asosiy adminni bu yerdan o'chirib bo'lmaydi (u Vercel sozlamalarida).",

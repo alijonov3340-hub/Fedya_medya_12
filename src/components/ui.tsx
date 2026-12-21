@@ -320,8 +320,10 @@ export function ToastHost() {
     if (!toast) return;
     setShown(toast);
     setLeaving(false);
-    const t1 = setTimeout(() => setLeaving(true), toast.action ? 3600 : 2400);
-    const t2 = setTimeout(() => setShown(null), toast.action ? 3900 : 2700);
+    // Xato matni uzunroq bo'lsa, o'qib olishga ulgurish uchun ko'proq turadi
+    const ms = toast.action ? 3600 : toast.kind === 'error' ? Math.min(7000, 2400 + toast.text.length * 35) : 2400;
+    const t1 = setTimeout(() => setLeaving(true), ms);
+    const t2 = setTimeout(() => setShown(null), ms + 300);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);

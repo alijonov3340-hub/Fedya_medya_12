@@ -120,6 +120,14 @@ Telegram ID'ingizni bilish uchun botga `/id` yozing. O'zgartirsangiz: **Deployme
 **Mahsulot, narx, rasm, banner, telefon raqamni qanday o'zgartiraman?**
 Hammasi admin panelda (3-qadam). Kod o'zgartirish shart emas. O'zgarish darhol do'konda ko'rinadi.
 
+**Rasm yuklanmayapti.**
+Rasm yuklanmasa, rasmlar ostida qizil qutida sababi yoziladi (oxirida qisqa kod, masalan `kod: heic`).
+- **HEIC** — rasm iPhone formatida va telefon uni ocha olmadi: rasmni skrinshot qilib yuklang.
+- **Internet sekin / aloqa yo'q** — internetni tekshirib, qayta urinib ko'ring (ilova o'zi ham bir marta qayta urinadi).
+- **Xotira yetmadi** — ilovani yopib, qayta oching.
+Bo'lmasa, o'sha qizil xabarni skrinshot qilib Claude'ga yuboring. Oxirgi xatolar
+**https://alif-market-rho.vercel.app/api/setup** sahifasidagi «Rasm yuklash» qatorida ham ko'rinadi.
+
 **Ma'lumotlar qayerda saqlanadi?**
 Mahsulotlar, buyurtmalar va sozlamalar — Neon ma'lumotlar bazasida, rasmlar — Vercel Blob'da.
 Ikkalasi ham Vercel → loyiha → **Storage** bo'limida ko'rinadi. Bepul tarif kichik do'kon uchun yetarli.

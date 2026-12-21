@@ -7,8 +7,9 @@ import { Icon } from '../components/Icons';
 import { ProductArt } from '../components/ProductArt';
 import { Screen } from '../components/Screen';
 import { OptionList, Sheet, TopBar } from '../components/ui';
-import { confirmDialog, haptic, useBackHandler, useClosingConfirmation } from '../lib/telegram';
-import { adminPost, num, parseNum } from './data';
+import { ApiError } from '../lib/api';
+import { confirmDialog, haptic, tg, useBackHandler, useClosingConfirmation } from '../lib/telegram';
+import { adminError, adminPost, num, parseNum } from './data';
 
 /* ---------------- sahifa ---------------- */
 
@@ -276,74 +277,263 @@ export function useLeaveGuard(dirty: boolean, onLeave: () => void) {
 
 /* ---------------- rasm yuklash ---------------- */
 
-async function loadImage(file: File): Promise<ImageBitmap | HTMLImageElement> {
-  if ('createImageBitmap' in window) {
+/** Rasm yuklash xatosi. code — qisqa sabab (foydalanuvchiga matn tanlash va diagnostika uchun). */
+export class UploadError extends Error {
+  constructor(public code: string, public detail = '') {
+    super(code);
+  }
+}
+
+type Kind = 'jpeg' | 'png' | 'webp' | 'gif' | 'heic' | 'avif' | 'other';
+
+/** Telefon rasmni o'qiy olmasa, shu turdagi fayl o'zgarishsiz yuboriladi */
+const RAW_KINDS: Kind[] = ['jpeg', 'png', 'webp'];
+/** Server 3 MB gacha qabul qiladi; JSON (base64) va Vercel cheklovi (4,5 MB) uchun zaxira bilan */
+const RAW_MAX = 2_800_000;
+const MAX_B64 = 3_900_000;
+
+const errText = (e: unknown) => (e instanceof Error ? `${e.name}: ${e.message}` : String(e)).slice(0, 160);
+
+/** Faylning birinchi baytlariga qarab haqiqiy turini aniqlaydi (nomi va MIME ishonchsiz bo'lishi mumkin). */
+async function sniffFile(file: File): Promise<Kind> {
+  let b: Uint8Array;
+  try {
+    b = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  } catch {
+    return 'other';
+  }
+  const at = (from: number, to: number) => String.fromCharCode(...b.subarray(from, to));
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpeg';
+  if (b[0] === 0x89 && at(1, 4) === 'PNG') return 'png';
+  if (at(0, 4) === 'RIFF' && at(8, 12) === 'WEBP') return 'webp';
+  if (at(0, 3) === 'GIF') return 'gif';
+  if (at(4, 8) === 'ftyp') {
+    const brand = at(8, 12);
+    if (brand === 'avif' || brand === 'avis') return 'avif';
+    if (/^(hei[cmsx]|hev[cmsx]|mif1|msf1)$/.test(brand)) return 'heic';
+  }
+  return 'other';
+}
+
+interface Decoded {
+  src: CanvasImageSource;
+  w: number;
+  h: number;
+  free: () => void;
+}
+
+/** Rasmni o'qiydi: avval createImageBitmap (EXIF bo'yicha to'g'ri burilgan), bo'lmasa oddiy <img>. */
+async function decodeImage(file: File): Promise<Decoded> {
+  let first: unknown = null;
+  if (typeof createImageBitmap === 'function') {
     try {
-      return await createImageBitmap(file, { imageOrientation: 'from-image' } as ImageBitmapOptions);
-    } catch {
-      /* eski brauzerlar — pastdagi usul */
+      const bm = await createImageBitmap(file, { imageOrientation: 'from-image' } as ImageBitmapOptions);
+      if (bm.width && bm.height) return { src: bm, w: bm.width, h: bm.height, free: () => bm.close() };
+      bm.close();
+    } catch (e) {
+      first = e;
     }
   }
   const url = URL.createObjectURL(file);
   try {
-    const img = new Image();
-    img.decoding = 'async';
-    img.src = url;
-    await img.decode();
-    return img;
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      const timer = setTimeout(() => reject(new Error('img timeout')), 30000);
+      el.onload = () => {
+        clearTimeout(timer);
+        resolve(el);
+      };
+      el.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error('img error'));
+      };
+      el.src = url;
+    });
+    if (!img.naturalWidth || !img.naturalHeight) throw new Error('img empty');
+    return { src: img, w: img.naturalWidth, h: img.naturalHeight, free: () => URL.revokeObjectURL(url) };
+  } catch (e) {
+    URL.revokeObjectURL(url);
+    throw new UploadError('decode', `${first ? `${errText(first)} | ` : ''}${errText(e)}`);
   }
 }
 
-function render(src: ImageBitmap | HTMLImageElement, max: number, quality: number): string {
-  const w0 = 'naturalWidth' in src ? src.naturalWidth : src.width;
-  const h0 = 'naturalHeight' in src ? src.naturalHeight : src.height;
-  const k = Math.min(1, max / Math.max(w0, h0));
-  const w = Math.max(1, Math.round(w0 * k));
-  const h = Math.max(1, Math.round(h0 * k));
+let webpOk: boolean | undefined;
+/** Canvas WebP chiqara oladimi (Safari/iPhone — yo'q, u holda JPEG). Bir marta tekshiriladi. */
+function canWebp(): boolean {
+  if (webpOk === undefined) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 2;
+    try {
+      webpOk = c.toDataURL('image/webp', 0.8).startsWith('data:image/webp');
+    } catch {
+      webpOk = false;
+    } finally {
+      c.width = c.height = 0;
+    }
+  }
+  return webpOk;
+}
+
+/** Rasmni kichraytirib, WebP yoki JPEG (data URL) qilib qaytaradi. */
+function encode(img: Decoded, max: number, quality: number): string {
+  const k = Math.min(1, max / Math.max(img.w, img.h));
+  const w = Math.max(1, Math.round(img.w * k));
+  const h = Math.max(1, Math.round(img.h * k));
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  const ctx = c.getContext('2d')!;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(src, 0, 0, w, h);
-  const webp = c.toDataURL('image/webp', quality);
-  if (webp.startsWith('data:image/webp')) return webp;
-  return c.toDataURL('image/jpeg', quality + 0.04);
+  try {
+    const ctx = c.getContext('2d');
+    if (!ctx) throw new UploadError('canvas', `getContext null ${w}x${h}`);
+    ctx.fillStyle = '#ffffff'; // shaffof PNG qora fon bo'lib qolmasin
+    ctx.fillRect(0, 0, w, h);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img.src, 0, 0, w, h);
+    const out = canWebp() ? c.toDataURL('image/webp', quality) : c.toDataURL('image/jpeg', Math.min(0.92, quality + 0.04));
+    if (!/^data:image\/(webp|jpeg);base64,./.test(out)) throw new UploadError('canvas', `toDataURL ${out.slice(0, 24)} ${w}x${h}`);
+    return out;
+  } finally {
+    // iPhone: canvas xotirasini darhol bo'shatamiz, aks holda bir necha rasmdan keyin xotira tugaydi
+    c.width = c.height = 0;
+  }
 }
 
-function toneOf(src: ImageBitmap | HTMLImageElement): string {
+/** Rasmning o'rtacha rangi — rasm yuklanguncha fon sifatida ko'rinadi */
+function toneOf(img: Decoded): string | undefined {
   const c = document.createElement('canvas');
   c.width = c.height = 8;
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(src, 0, 0, 8, 8);
-  const d = ctx.getImageData(0, 0, 8, 8).data;
-  let r = 0, g = 0, b = 0;
-  for (let i = 0; i < d.length; i += 4) {
-    r += d[i];
-    g += d[i + 1];
-    b += d[i + 2];
+  try {
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return undefined;
+    ctx.fillStyle = '#ffffff'; // asosiy rasmdagi kabi oq fon
+    ctx.fillRect(0, 0, 8, 8);
+    ctx.drawImage(img.src, 0, 0, 8, 8);
+    const d = ctx.getImageData(0, 0, 8, 8).data;
+    let r = 0, g = 0, b = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      r += d[i];
+      g += d[i + 1];
+      b += d[i + 2];
+    }
+    const n = d.length / 4;
+    const hex = (v: number) => Math.round(v / n).toString(16).padStart(2, '0');
+    return `#${hex(r)}${hex(g)}${hex(b)}`;
+  } catch {
+    return undefined;
+  } finally {
+    c.width = c.height = 0;
   }
-  const n = d.length / 4;
-  const hex = (v: number) => Math.round(v / n).toString(16).padStart(2, '0');
-  return `#${hex(r)}${hex(g)}${hex(b)}`;
+}
+
+function readDataUrl(file: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result || ''));
+    r.onerror = () => reject(r.error || new Error('read error'));
+    r.readAsDataURL(file);
+  });
 }
 
 export interface Uploaded { url: string; thumb?: string; tone?: string }
 
-/** Rasmni kichraytirib (1400px va 560px), serverga yuklaydi */
-export async function uploadImage(file: File, folder: 'p' | 'b', withThumb = true): Promise<Uploaded> {
-  const img = await loadImage(file);
-  const main = render(img, folder === 'b' ? 1600 : 1400, 0.84);
-  const thumb = withThumb ? render(img, 560, 0.8) : undefined;
-  const tone = toneOf(img);
-  if ('close' in img) img.close();
-  const r = await adminPost<{ ok: true } & Uploaded>('upload', { file: main, thumb, tone, folder }, 60000);
-  return { url: r.url, thumb: r.thumb, tone: r.tone };
+/** Serverga yuboradi; internet uzilib qolsa yoki server vaqtincha xato bersa — bir marta qayta urinadi. */
+async function send(body: Record<string, unknown>): Promise<Uploaded> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const r = await adminPost<{ ok: true } & Uploaded>('upload', body, 60000);
+      return { url: r.url, thumb: r.thumb, tone: r.tone };
+    } catch (e) {
+      const again = e instanceof ApiError && (e.code === 'network' || e.status >= 500);
+      if (!again || attempt >= 2) throw e;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
 }
 
-/** Fayl tanlash oynasini ochadi */
+/** Muvaffaqiyatsiz yuklash haqida serverga qisqa ma'lumot (sababini keyin aniqlash uchun). */
+function report(e: unknown, file: File, kind: Kind, stage: string) {
+  // Server javob bergan xatolarni server o'zi yozib qo'ygan
+  if (e instanceof ApiError && (e.data || e.code === 'auth' || e.code === 'forbidden')) return;
+  const code = e instanceof UploadError || e instanceof ApiError ? e.code : 'unknown';
+  const detail = e instanceof UploadError ? e.detail : e instanceof ApiError ? `http ${e.status}` : errText(e);
+  void adminPost('upload.fail', {
+    code,
+    stage,
+    detail,
+    kind,
+    mime: file.type,
+    size: file.size,
+    platform: tg?.platform || 'web',
+    version: tg?.version || '',
+  }).catch(() => {});
+}
+
+/**
+ * Rasmni telefonning o'zida kichraytiradi (1400/1600px va 560px), keyin serverga yuboradi.
+ * Telefon rasmni qayta ishlay olmasa, kichik JPG/PNG/WEBP faylning o'zi yuboriladi.
+ */
+export async function uploadImage(file: File, folder: 'p' | 'b', withThumb = true): Promise<Uploaded> {
+  const kind = await sniffFile(file);
+  let stage = 'decode';
+  try {
+    let body: Record<string, unknown> | null = null;
+    let failure: unknown = null;
+    try {
+      const img = await decodeImage(file);
+      try {
+        stage = 'encode';
+        let main = encode(img, folder === 'b' ? 1600 : 1400, 0.84);
+        if (main.length > MAX_B64) main = encode(img, 1200, 0.7);
+        if (main.length > MAX_B64) throw new UploadError('too_large', `encoded ${main.length}`);
+        const thumb = withThumb ? encode(img, 560, 0.8) : undefined;
+        body = { file: main, thumb, tone: toneOf(img), folder };
+      } finally {
+        img.free();
+      }
+    } catch (e) {
+      failure = e;
+    }
+    if (!body && RAW_KINDS.includes(kind) && file.size <= RAW_MAX) {
+      stage = 'raw';
+      body = { file: await readDataUrl(file), folder };
+    }
+    if (!body) {
+      const f = failure instanceof UploadError ? failure : new UploadError(stage === 'encode' ? 'canvas' : 'decode', errText(failure));
+      if (f.code === 'decode' && kind === 'heic') throw new UploadError('heic', f.detail);
+      if (f.code === 'decode' && kind === 'other' && file.type && !file.type.startsWith('image/')) throw new UploadError('not_image', file.type);
+      throw f;
+    }
+    stage = 'send';
+    return await send(body);
+  } catch (e) {
+    report(e, file, kind, stage);
+    throw e;
+  }
+}
+
+const UPLOAD_ERRORS: Record<string, string> = {
+  heic: "Bu rasm HEIC formatida — telefon uni ocha olmadi. Rasmni skrinshot qilib yoki JPG qilib saqlab, qayta yuklang.",
+  decode: "Rasmni ochib bo'lmadi. Boshqa rasm tanlang yoki rasmni skrinshot qilib yuklang.",
+  not_image: 'Bu fayl rasm emas. JPG yoki PNG rasm tanlang.',
+  broken: "Rasm fayli buzilgan yoki oxirigacha yuklanmagan. Boshqa rasm tanlang.",
+  canvas: 'Telefon xotirasi yetmadi. Ilovani yopib qayta oching, keyin rasmni yana yuklang.',
+  too_large: 'Rasm juda katta. Kichikroq rasm tanlang.',
+  timeout: "Internet sekin — rasm yuborib bo'lmadi. Qayta urinib ko'ring.",
+  network: "Internet bilan aloqa yo'q. Aloqani tekshirib, qayta urinib ko'ring.",
+  server: "Serverda xatolik. Birozdan so'ng qayta urinib ko'ring.",
+};
+
+/** Yuklash xatosini tushunarli matnga aylantiradi (oxirida — qisqa xato kodi, yordam so'rashda kerak bo'ladi). */
+export function uploadErrorText(e: unknown): string {
+  const code = e instanceof UploadError || e instanceof ApiError ? e.code : 'decode';
+  const text = UPLOAD_ERRORS[code] || (e instanceof ApiError ? adminError(e) : UPLOAD_ERRORS.decode);
+  return `${text} (kod: ${code})`;
+}
+
+/**
+ * Fayl tanlash oynasini ochadi.
+ * Input sahifada turadi, lekin ko'rinmaydi: display:none emas — ba'zi WebView'lar yashirin inputni ochmaydi.
+ */
 export function useFilePicker(onFiles: (files: File[]) => void, multiple = true) {
   const ref = useRef<HTMLInputElement | null>(null);
   const cb = useRef(onFiles);
@@ -353,15 +543,21 @@ export function useFilePicker(onFiles: (files: File[]) => void, multiple = true)
     input.type = 'file';
     input.accept = 'image/*';
     input.multiple = multiple;
-    input.style.display = 'none';
-    input.addEventListener('change', () => {
+    input.tabIndex = -1;
+    input.setAttribute('aria-hidden', 'true');
+    input.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1';
+    const onChange = () => {
       const files = Array.from(input.files || []);
       input.value = '';
       if (files.length) cb.current(files);
-    });
+    };
+    input.addEventListener('change', onChange);
     document.body.appendChild(input);
     ref.current = input;
-    return () => input.remove();
+    return () => {
+      input.removeEventListener('change', onChange);
+      input.remove();
+    };
   }, [multiple]);
   return () => ref.current?.click();
 }

@@ -16,6 +16,7 @@ import {
   type OrderFilter, patchOrder, paymentToken, saveItem, setOrderPaid, setOrderStatus, stats,
 } from './_lib/data.js';
 import { body, bool, handle, HttpError, noStore, q, str, text } from './_lib/http.js';
+import { errMessage, noteUploadIssue, noteUploadOk } from './_lib/diag.js';
 import { blobEnabled, decodeImage, storeImage } from './_lib/media.js';
 import { notifyCustomer, refreshAdminMessages } from './_lib/notify.js';
 import { testPaymentToken } from './_lib/pay.js';
@@ -217,15 +218,39 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
 
   /* ---------- rasm yuklash ---------- */
   upload: async (_req, d, b) => {
-    const main = decodeImage(b.file);
-    const url = await storeImage(d, main.buf, main.mime, b.folder === 'b' ? 'b' : 'p');
-    let thumb: string | undefined;
-    if (b.thumb) {
-      const t = decodeImage(b.thumb);
-      thumb = await storeImage(d, t.buf, t.mime, b.folder === 'b' ? 'b' : 'p');
+    const folder = b.folder === 'b' ? 'b' : 'p';
+    try {
+      const main = decodeImage(b.file);
+      const url = await storeImage(d, main.buf, main.mime, folder);
+      let thumb: string | undefined;
+      if (b.thumb) {
+        const t = decodeImage(b.thumb);
+        thumb = await storeImage(d, t.buf, t.mime, folder);
+      }
+      const tone = /^#[0-9a-f]{6}$/i.test(b.tone) ? String(b.tone) : undefined;
+      await noteUploadOk(d);
+      return { ok: true, url, thumb, tone };
+    } catch (e) {
+      const kb = typeof b.file === 'string' ? (b.file.length * 3) / 4 / 1024 : undefined;
+      await noteUploadIssue(d, { where: 'server', code: e instanceof HttpError ? e.code : 'server', detail: errMessage(e), kb });
+      throw e;
     }
-    const tone = /^#[0-9a-f]{6}$/i.test(b.tone) ? String(b.tone) : undefined;
-    return { ok: true, url, thumb, tone };
+  },
+
+  /** Telefonda bo'lgan xato (rasmni o'qish yoki yuborish) — faqat diagnostika uchun yoziladi */
+  'upload.fail': async (_req, d, b) => {
+    await noteUploadIssue(d, {
+      where: 'client',
+      code: str(b.code, 40),
+      stage: str(b.stage, 24),
+      detail: str(b.detail, 200),
+      kind: str(b.kind, 12),
+      mime: str(b.mime, 40),
+      kb: Number(b.size) / 1024,
+      platform: str(b.platform, 24),
+      version: str(b.version, 12),
+    });
+    return { ok: true };
   },
 
   /* ---------- adminlar ---------- */

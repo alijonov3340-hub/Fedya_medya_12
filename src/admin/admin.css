@@ -122,6 +122,26 @@
   color: var(--text-2);
 }
 
+/* Rasm yuklanmaganda — sababi shu yerda qoladi (skrinshot qilish mumkin) */
+.adm-upload-err {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--sale-soft);
+  color: var(--sale);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.adm-upload-err svg {
+  flex: none;
+  margin-top: 1px;
+}
+
 .adm-money {
   position: relative;
   display: block;
@@ -1837,19 +1857,32 @@
   margin: 6px var(--gutter) 0;
 }
 
-.adm-banner-thumb {
+/* Banner rasmi: keng ko'rinish va ostida ikki tugma (tor ekranda ham sig'adi) */
+.adm-banner-image {
+  margin-top: 12px;
+}
+
+.adm-banner-preview {
   position: relative;
-  width: 84px;
-  height: 52px;
-  flex: none;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9.4;
+  max-height: 200px;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--media);
 }
 
-.adm-banner-thumb .img {
+.adm-banner-preview .img {
   position: absolute;
   inset: 0;
+}
+
+.adm-banner-image-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 10px;
 }
 
 .adm-art-slots {

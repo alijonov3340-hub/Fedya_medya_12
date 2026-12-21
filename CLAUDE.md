@@ -32,7 +32,8 @@ Erkaklar kiyimlari onlayn do'koni (Telegram Mini App), premium dizayn, yorug'/qo
   - `setup.ts` — holat sahifasi va botni ulash: `https://<manzil>/api/setup` (JSON: `?format=json`).
   - `_lib/` — umumiy yordamchilar: `db.ts` (Neon Postgres, jadvallar o'zi yaratiladi: kv, items, orders, media),
     `tg.ts` (Bot API, webhook secret = sha256("webhook:"+BOT_TOKEN) ning birinchi 48 belgisi), `auth.ts`, `pay.ts`,
-    `notify.ts`, `media.ts` (rasmlar Vercel Blob'ga, Blob bo'lmasa bazaga), `setup.ts` (botni avtomatik sozlash).
+    `notify.ts`, `media.ts` (rasmlar Vercel Blob'ga; Blob bo'lmasa yoki 15 s da javob bermasa — bazaga),
+    `diag.ts` (rasm yuklash diagnostikasi: soni va oxirgi xatolar, `/api/setup` da ko'rinadi), `setup.ts` (botni avtomatik sozlash).
 - Production'da bot har yangi deploydan keyingi birinchi so'rovda o'zi ulanadi (webhook, "Do'kon" menyu tugmasi,
   buyruqlar, tavsif). Preview deploylarda bot ulanmaydi.
 
@@ -68,6 +69,9 @@ npx vercel deploy --prod --yes --token "$VERCEL_TOKEN"
 ```
 Deploydan keyin tekshirish: `https://alif-market-rho.vercel.app/api/setup?format=json` →
 `db: true`, `blob: true`, `setup.ok: true`, `webhook.url` = `https://alif-market-rho.vercel.app/api/bot`.
+Rasm yuklash muammosida: shu JSON'dagi `uploads` (yuklanganlar soni, oxirgi 12 ta xato: qayerda — client/server/blob, kod, bosqich).
+Hobby tarifida Vercel jurnali faqat 30 daqiqa saqlanadi, shuning uchun xatolar bazada (`kv` → `diag:uploads`) ham turadi.
+Rasmlar telefonda kichraytiriladi (`src/admin/kit.tsx` → `uploadImage`): WebP, Safari'da JPEG; o'qib bo'lmasa — kichik fayl o'zi yuboriladi.
 
 Bir martalik sozlamalar (bajarilgan, qayta qilish shart emas):
 ```bash

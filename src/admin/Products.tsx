@@ -7,13 +7,12 @@ import type { Art, Badge, Color, L10n, Product, ProductImage, SizeChartId } from
 import { Icon } from '../components/Icons';
 import { Img, ProductMedia } from '../components/Media';
 import { Button, IconButton, Sheet, Spinner } from '../components/ui';
-import { ApiError } from '../lib/api';
 import { confirmDialog, haptic } from '../lib/telegram';
 import { toast } from '../store';
 import { adminError, adminPost, patchData, refreshShop, sum, useAdmin } from './data';
 import {
   ArtPicker, Card, EmptyBox, Field, L10nInput, MoneyInput, MoveButtons, moveItem, Page, Segmented, Select, same, SwitchRow, TextInput,
-  uploadImage, useFilePicker, useLeaveGuard,
+  uploadErrorText, uploadImage, useFilePicker, useLeaveGuard,
 } from './kit';
 import { useAdminNav } from './nav';
 
@@ -263,6 +262,7 @@ export function ProductEditor({ id }: { id?: string }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(0);
+  const [uploadErr, setUploadErr] = useState<string | null>(null);
   const [photo, setPhoto] = useState<number | null>(null);
   const [colorSheet, setColorSheet] = useState(false);
   const [newSize, setNewSize] = useState('');
@@ -282,13 +282,20 @@ export function ProductEditor({ id }: { id?: string }) {
     const room = MAX_IMAGES - d.images.length - uploading;
     const list = files.slice(0, Math.max(0, room));
     if (files.length > list.length) toast(`Ko'pi bilan ${MAX_IMAGES} ta rasm`, { kind: 'error' });
+    setUploadErr(null);
+    // Hammasi birdan "yuklanmoqda" ko'rinadi, keyin bittadan yuboriladi
+    setUploading((n) => n + list.length);
+    let failed = 0;
     for (const f of list) {
-      setUploading((n) => n + 1);
       try {
         const img = await uploadImage(f, 'p');
         setD((x) => ({ ...x, images: [...x.images, img] }));
       } catch (e) {
-        toast(e instanceof ApiError ? adminError(e) : "Rasmni o'qib bo'lmadi. Boshqa rasm tanlang.", { kind: 'error' });
+        failed += 1;
+        const msg = uploadErrorText(e);
+        setUploadErr(failed > 1 ? `${failed} ta rasm yuklanmadi. ${msg}` : list.length > 1 ? `Bitta rasm yuklanmadi. ${msg}` : msg);
+        toast(msg, { kind: 'error' });
+        haptic.error();
       } finally {
         setUploading((n) => n - 1);
       }
@@ -401,6 +408,12 @@ export function ProductEditor({ id }: { id?: string }) {
             </button>
           )}
         </div>
+        {uploadErr && (
+          <p className="adm-upload-err" role="alert">
+            <Icon name="alert" size={16} />
+            <span>{uploadErr}</span>
+          </p>
+        )}
         <p className="adm-hint">
           {d.images.length
             ? "Birinchi rasm — asosiy. Rasmni bosib, uni rangga bog'lash, asosiy qilish yoki o'chirish mumkin."

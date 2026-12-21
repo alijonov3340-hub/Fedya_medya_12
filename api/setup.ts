@@ -7,6 +7,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getDb, kvGet } from './_lib/db.js';
 import { type BotState, dbAdmins, loadSettings, paymentToken } from './_lib/data.js';
+import { getUploadDiag, type UploadDiag } from './_lib/diag.js';
 import { blobEnabled } from './_lib/media.js';
 import { setupBot } from './_lib/setup.js';
 import { appUrl, botToken, envAdminChats, esc, tg } from './_lib/tg.js';
@@ -52,12 +53,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     out.payments = { online: s.pub.payments.online, token: !!paymentToken(s.priv), cash: s.pub.payments.cash };
     out.admins = envAdminChats().length + (await dbAdmins(d)).length;
     out.bot = bot ? { username: bot.username, mainApp: !!bot.mainApp } : null;
+    // Rasm yuklash: nechtasi yuklandi va oxirgi xatolar (shaxsiy ma'lumotsiz)
+    out.uploads = await getUploadDiag(d);
   }
 
   if (req.query.format === 'json') return res.status(200).json(out);
 
   const w = out.webhook as { url?: string; lastError?: string | null; error?: string } | undefined;
   const pay = out.payments as { online: boolean; token: boolean } | undefined;
+  const up = out.uploads as UploadDiag | undefined;
+  const tashkent = (iso: string) =>
+    new Date(iso).toLocaleString('ru-RU', { timeZone: 'Asia/Tashkent', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const upDetail = up
+    ? [
+        `Yuklandi: ${up.ok} ta${up.lastOkAt ? ` (oxirgisi ${tashkent(up.lastOkAt)})` : ''} · xato: ${up.failed} ta`,
+        ...up.issues.slice(0, 5).map((i) => esc(`${tashkent(i.at)} — ${i.where}: ${i.code}${i.stage ? ` / ${i.stage}` : ''}${i.platform ? ` · ${i.platform}` : ''}${i.detail ? ` · ${i.detail}` : ''}`)),
+      ].join('<br>')
+    : '—';
   const html = `<!doctype html><html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Alif Market — holat</title>
 <style>
@@ -74,6 +86,7 @@ ${row(w ? !w.error && !w.lastError && !!w.url : null, 'Webhook', w ? esc(w.error
 ${row(bot ? !!bot.mainApp : null, 'Asosiy Mini App (BotFather)', bot?.mainApp ? 'Yoqilgan — mahsulot havolalari ilovani to‘g‘ridan-to‘g‘ri ochadi' : "Yoqilmagan: @BotFather → /mybots → bot → Bot Settings → Configure Mini App → Enable Mini App → manzilni yuboring")}
 ${row(!!out.db, "Ma'lumotlar bazasi", out.db ? `Ulangan · mahsulotlar: ${out.products ?? 0}` : esc(String(out.dbError || 'Ulanmagan (DATABASE_URL yo‘q)')))}
 ${row(!!out.blob, 'Rasmlar ombori', out.blob ? 'Vercel Blob ulangan' : 'Ulanmagan — rasmlar bazada saqlanadi')}
+${row(up ? !up.issues.some((i) => i.where !== 'blob' && Date.now() - Date.parse(i.at) < 864e5) : null, 'Rasm yuklash', upDetail)}
 ${row(Number(out.admins || 0) > 0, 'Adminlar', `${out.admins ?? out.adminChats} ta`)}
 ${row(pay ? pay.online : null, "Onlayn to'lov (Click/Payme)", pay?.online ? 'Yoqilgan' : pay?.token ? "Kalit bor, lekin o'chirilgan" : "Kalit qo'yilmagan — Admin panel → Sozlamalar → To'lov")}
 </ul></main></html>`;

@@ -671,6 +671,7 @@ export function useT(): Dict {
 export function errorText(t: Dict, code: string): string {
   const map: Record<string, string> = {
     network: t.err_network,
+    timeout: t.err_network,
     server: t.err_server,
     auth: t.err_auth,
     too_many: t.err_too_many,
