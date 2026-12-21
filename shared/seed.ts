@@ -3,7 +3,7 @@
  * Keyin barcha o'zgarishlar admin paneldan qilinadi (bu fayl faqat birinchi ishga tushishda ishlatiladi).
  */
 import { COLOR_PRESETS } from './shop.js';
-import type { Banner, Category, Color, PrivateSettings, Product, Promo, PublicSettings, SizeChartId } from './types.js';
+import type { Banner, Category, Color, PrivateSettings, Product, ProductImage, Promo, PublicSettings, SizeChartId } from './types.js';
 
 const C = Object.fromEntries(COLOR_PRESETS.map((c) => [c.id, c])) as Record<string, Color>;
 const CLOTH = ['S', 'M', 'L', 'XL', 'XXL'];
@@ -206,12 +206,47 @@ const RAW: P[] = [
   },
 ];
 
+/**
+ * Namuna mahsulotlarning rangli fotolari (Pexels litsenziyasi: tijoratda bepul, muallifni ko'rsatish shart emas).
+ * Fayllar ilova bilan birga keladi — public/products/: katta (1200×1500) va kartochka uchun kichik (560×700).
+ * Rangi ko'rsatilgan foto o'sha rang tanlanganda chiqadi; birinchi fotoning rangi — boshlang'ich rang.
+ * Ishlayotgan do'konga bir marta qo'shiladi (api/_lib/db.ts, schema 5), faqat egasi rasm qo'ymagan namunalarga.
+ * Manbalar ro'yxati — CLAUDE.md. Fayl nomidagi -v1: foto almashtirilsa, nom ham o'zgarsin (brauzer keshi uchun).
+ */
+const ph = (name: string, tone: string, color?: string): ProductImage => ({
+  url: `/products/${name}-v1.jpg`,
+  thumb: `/products/${name}-v1-s.jpg`,
+  tone,
+  ...(color ? { color } : {}),
+});
+
+export const PRODUCT_PHOTOS: Record<string, ProductImage[]> = {
+  'tee-oversize': [ph('tee-oversize-beige', '#e2ddd4', 'beige'), ph('tee-oversize-black', '#565656', 'black')],
+  'tee-premium': [ph('tee-premium-grey', '#cdc1b8', 'grey')],
+  'polo-classic': [ph('polo-classic-navy', '#282f38', 'navy')],
+  'shirt-oxford': [ph('shirt-oxford-white', '#acbcc3', 'white')],
+  'shirt-linen': [ph('shirt-linen-beige', '#cdc5c0', 'beige'), ph('shirt-linen-beige-2', '#d2c8c3', 'beige')],
+  'hoodie-urban': [ph('hoodie-urban-black', '#393539', 'black')],
+  'sweater-knit': [ph('sweater-knit-brown', '#d2b9ac', 'brown')],
+  'jacket-bomber': [ph('jacket-bomber-black', '#2f2c2d', 'black')],
+  'puffer-winter': [ph('puffer-winter-black', '#9e9e9e', 'black'), ph('puffer-winter-black-2', '#777877', 'black')],
+  'coat-wool': [ph('coat-wool-beige', '#73604c', 'beige')],
+  'jeans-slim': [ph('jeans-slim-denim', '#9ea9b9', 'denim')],
+  'pants-chino': [ph('pants-chino', '#856f4f')],
+  'joggers': [ph('joggers', '#6a635e')],
+  'shorts': [ph('shorts', '#bdaa7c')],
+  'sneakers-street': [ph('sneakers-street-white', '#cac3bc', 'white')],
+  'shoes-classic': [ph('shoes-classic-black', '#b7b7b7', 'black'), ph('shoes-classic-brown', '#64452f', 'brown')],
+  'cap': [ph('cap-beige', '#9d9297', 'beige')],
+  'belt': [ph('belt-black', '#535254', 'black')],
+};
+
 export function seedProducts(now = Date.now()): Product[] {
   return RAW.map(({ daysAgo, sizeChart, ...p }, i) => ({
     ...p,
     oldPrice: p.oldPrice ?? null,
     badge: p.badge ?? null,
-    images: [],
+    images: (PRODUCT_PHOTOS[p.id] || []).map((img) => ({ ...img })),
     sizeChart: sizeChart ?? (p.category === 'shoes' ? 'shoes' : 'tops'),
     inStock: true,
     active: true,

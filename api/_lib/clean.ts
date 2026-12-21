@@ -16,7 +16,7 @@ export const safeUrl = (u: unknown): string => {
   const s = String(u ?? '').trim();
   if (/^https:\/\/[^\s"'<>]+$/i.test(s) && s.length < 600) return s;
   if (/^\/api\/app\?r=media&id=[0-9a-f]{24}$/.test(s)) return s;
-  if (/^\/banners\/[a-z0-9-]{1,60}\.(jpg|webp)$/.test(s)) return s; // ilova bilan birga keladigan rasmlar (public/banners)
+  if (/^\/(banners|products)\/[a-z0-9-]{1,60}\.(jpg|webp)$/.test(s)) return s; // ilova bilan birga keladigan rasmlar (public/banners, public/products)
   return '';
 };
 

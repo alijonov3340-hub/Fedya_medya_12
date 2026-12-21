@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { formatSum, pick, SIZE_CHARTS } from '../../shared/shop';
 import type { Product, ProductImage } from '../../shared/types';
 import { Icon } from '../components/Icons';
-import { ArtBox, Img, imagesFor } from '../components/Media';
+import { ArtBox, defaultColor, Img, imagesFor } from '../components/Media';
 import { Badges, FavButton, ProductRail } from '../components/ProductCard';
 import { Screen } from '../components/Screen';
 import { Button, Empty, IconButton, OptionList, Price, SectionHead, Sheet, Skeleton, Stepper, TopBar } from '../components/ui';
@@ -101,7 +101,7 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
   const cart = useStore((s) => s.cart);
   const p = catalog?.products.find((x) => x.id === id);
 
-  const [color, setColor] = useState<string | undefined>(initialColor || p?.colors[0]?.id);
+  const [color, setColor] = useState<string | undefined>(initialColor || (p && defaultColor(p)));
   const [size, setSize] = useState<string | null>(p && p.sizes.length === 1 ? p.sizes[0] : null);
   const [sheet, setSheet] = useState<'size' | 'share' | null>(null);
   const [descOpen, setDescOpen] = useState(false);
@@ -113,7 +113,7 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
   useEffect(() => {
     if (!p) return;
     pushRecent(p.id);
-    if (!color || !p.colors.some((c) => c.id === color)) setColor(p.colors[0]?.id);
+    if (!color || !p.colors.some((c) => c.id === color)) setColor(defaultColor(p));
     if (p.sizes.length === 1) setSize(p.sizes[0]);
   }, [p?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 

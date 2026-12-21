@@ -32,7 +32,7 @@ function create(): Db | null {
   };
 }
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 const DDL = [
   `create table if not exists kv (
@@ -71,6 +71,8 @@ const DDL = [
   `create index if not exists orders_web_idx on orders ((data->>'web'), created_at desc) where data ? 'web'`,
   // 4: bepul rasmli bannerlar — ishlayotgan do'konga bir marta qo'shiladi
   photoBannersSql(),
+  // 5: namuna mahsulotlarga rangli fotolar — bir marta, faqat egasi rasm qo'ymagan va nomini o'zgartirmaganlarga
+  productPhotosSql(),
 ];
 
 /**
@@ -88,6 +90,27 @@ function photoBannersSql() {
    select 'banner', v.id, v.sort, v.data from (values ${rows}) as v(id, sort, data)
    where exists (select 1 from flag) and exists (select 1 from kv where key = 'seeded')
    on conflict do nothing`;
+}
+
+/**
+ * Namuna mahsulotlarga (PRODUCT_PHOTOS) rangli fotolarni faqat bir marta qo'yadi: belgi — kv 'upgrade:product-photos'.
+ * Faqat: mahsulot bor, unda hali birorta rasm yo'q va nomi (uz) seed'dagidek — ya'ni egasi uni o'zgartirmagan.
+ * Egasi yuklagan rasmlarga va o'zi qo'shgan mahsulotlarga tegmaydi. Yangi bazada seed() fotolarni o'zi qo'yadi.
+ */
+function productPhotosSql() {
+  const lit = (v: string) => `'${v.replace(/'/g, "''")}'`;
+  const rows = seedProducts()
+    .filter((p) => p.images.length)
+    .map((p) => `(${lit(p.id)}, ${lit(p.name.uz)}, ${lit(JSON.stringify(p.images))}::jsonb)`)
+    .join(',\n       ');
+  return `with flag as (
+     insert into kv (key, value) values ('upgrade:product-photos', 'true'::jsonb) on conflict do nothing returning 1)
+   update items i set data = jsonb_set(i.data, '{images}', v.images), updated_at = now()
+   from (values ${rows}) as v(id, name, images)
+   where i.kind = 'product' and i.id = v.id
+     and exists (select 1 from flag) and exists (select 1 from kv where key = 'seeded')
+     and i.data->'name'->>'uz' = v.name
+     and (case when jsonb_typeof(i.data->'images') = 'array' then jsonb_array_length(i.data->'images') = 0 else true end)`;
 }
 
 async function seed(d: Db) {

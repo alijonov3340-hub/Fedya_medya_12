@@ -45,7 +45,9 @@ Erkaklar kiyimlari onlayn do'koni (Telegram Mini App), premium dizayn, yorug'/qo
   - `setup.ts` — holat sahifasi va botni ulash: `https://<manzil>/api/setup` (JSON: `?format=json`).
   - `_lib/` — umumiy yordamchilar: `db.ts` (Neon Postgres, jadvallar o'zi yaratiladi: kv, items, orders, media;
     `SCHEMA_VERSION` o'zgarsa DDL bir marta qayta ishlaydi — 3: saytdagi buyurtmalar indeksi `orders_web_idx`;
-    4: rasmli bannerlar ishlayotgan do'konga bir marta qo'shiladi, belgi `kv` → `upgrade:photo-banners`),
+    4: rasmli bannerlar ishlayotgan do'konga bir marta qo'shiladi, belgi `kv` → `upgrade:photo-banners`;
+    5: namuna mahsulotlarga rangli fotolar bir marta qo'yiladi — faqat rasmi yo'q va nomi (uz) seed'dagidek qolganlarga,
+    belgi `kv` → `upgrade:product-photos`),
     `tg.ts` (Bot API, webhook secret = sha256("webhook:"+BOT_TOKEN) ning birinchi 48 belgisi),
     `auth.ts` (Telegram foydalanuvchisi yoki saytdagi mijoz, IP xeshi, `w_` havola kodi), `pay.ts`,
     `notify.ts`, `media.ts` (rasmlar Vercel Blob'ga; Blob bo'lmasa yoki 15 s da javob bermasa — bazaga),
@@ -78,6 +80,40 @@ Yuzi taniladigan odamlar va o'qiladigan brend belgilari yo'q rasmlar tanlangan.
 | `new-arrivals-v1.jpg` | [Assorted Clothes Hanged on a Clothes Rack](https://www.pexels.com/photo/assorted-clothes-hanged-on-a-clothes-rack-6068952/) — cottonbro studio (ko'zgu, kesilgan) |
 | `shirts-v1.jpg` | [Unrecognizable Man Fastening Cuff Link of White Shirt](https://www.pexels.com/photo/unrecognizable-man-fastening-cuff-link-of-white-shirt-11350587/) — Faruk Tokluoğlu |
 | `accessories-v1.jpg` | [Brown Leather Brogue Shoes Beside Eyeglasses and Watch](https://www.pexels.com/photo/brown-leather-brogue-shoes-beside-eyeglasses-and-watch-1619655/) (kesilgan) |
+
+## Mahsulot fotolari (`public/products/`)
+18 ta namuna mahsulotning rangli fotolari (`shared/seed.ts` → `PRODUCT_PHOTOS`) ilova bilan birga keladi:
+`/products/<nom>-v1.jpg` (1200×1500, mahsulot sahifasi) va `/products/<nom>-v1-s.jpg` (560×700, kartochkalar), 4:5 kesilgan.
+Fotoning `color` i bo'lsa — o'sha rang tanlanganda chiqadi; birinchi fotoning rangi kartochka va mahsulot sahifasida
+boshlang'ich rang bo'ladi (`src/components/Media.tsx` → `defaultColor`). Bot (`/start p_`) va to'lov (`createInvoiceLink`)
+nisbiy yo'lni ilova manziliga qo'shib to'liq https qiladi (`api/_lib/pay.ts` → `absImage`).
+`vercel.json` da 1 yillik kesh — foto almashsa, nomini ham o'zgartiring (`-v2`) va migratsiya yozing.
+Fotolar `pexels.com` dan, [Pexels License](https://www.pexels.com/license/) (tijoratda bepul, muallifni ko'rsatish shart emas).
+Yuzlar kadrga kirmagan; ko'rinadigan brend yozuvlari o'chirilgan (OpenCV inpaint).
+| Fayl (`<nom>`) | Manba (izoh) |
+|---|---|
+| `tee-oversize-beige` | [pexels.com/photo/11671275](https://www.pexels.com/photo/11671275/) |
+| `tee-oversize-black` | [pexels.com/photo/8532638](https://www.pexels.com/photo/8532638/) |
+| `tee-premium-grey` | [pexels.com/photo/18186107](https://www.pexels.com/photo/18186107/) |
+| `polo-classic-navy` | [pexels.com/photo/35495782](https://www.pexels.com/photo/35495782/) — bo'yindan pasti kesilgan, ko'krak va etakdagi yorliqlar o'chirilgan |
+| `shirt-oxford-white` | [pexels.com/photo/28576622](https://www.pexels.com/photo/28576622/) |
+| `shirt-linen-beige` | [pexels.com/photo/22441291](https://www.pexels.com/photo/22441291/) |
+| `shirt-linen-beige-2` | [pexels.com/photo/22441297](https://www.pexels.com/photo/22441297/) |
+| `hoodie-urban-black` | [pexels.com/photo/28701959](https://www.pexels.com/photo/28701959/) — ko'krakdagi belgi o'chirilgan |
+| `sweater-knit-brown` | [pexels.com/photo/4210854](https://www.pexels.com/photo/4210854/) |
+| `jacket-bomber-black` | [pexels.com/photo/18590585](https://www.pexels.com/photo/18590585/) — bo'yindan pasti kesilgan, biroz yoritilgan |
+| `puffer-winter-black` | [pexels.com/photo/6044973](https://www.pexels.com/photo/6044973/) — yeng va ko'krakdagi brend yozuvlari o'chirilgan |
+| `puffer-winter-black-2` | [pexels.com/photo/16341730](https://www.pexels.com/photo/16341730/) |
+| `coat-wool-beige` | [pexels.com/photo/5424909](https://www.pexels.com/photo/5424909/) |
+| `jeans-slim-denim` | [pexels.com/photo/4546763](https://www.pexels.com/photo/4546763/) |
+| `pants-chino` | [pexels.com/photo/20094389](https://www.pexels.com/photo/20094389/) — cho'ntak yorliqlari o'chirilgan |
+| `joggers` | [pexels.com/photo/31961165](https://www.pexels.com/photo/31961165/) — bosma yozuvsiz qismi kesib olingan |
+| `shorts` | [pexels.com/photo/30710089](https://www.pexels.com/photo/30710089/) |
+| `sneakers-street-white` | [pexels.com/photo/28939071](https://www.pexels.com/photo/28939071/) |
+| `shoes-classic-black` | [pexels.com/photo/15557047](https://www.pexels.com/photo/15557047/) — ichki tagcharmdagi yozuv o'chirilgan |
+| `shoes-classic-brown` | [pexels.com/photo/298863](https://www.pexels.com/photo/298863/) |
+| `cap-beige` | [pexels.com/photo/18978986](https://www.pexels.com/photo/18978986/) — yozuv o'chirilgan |
+| `belt-black` | [pexels.com/photo/10340815](https://www.pexels.com/photo/10340815/) |
 
 ## Lokal tekshirish
 ```bash

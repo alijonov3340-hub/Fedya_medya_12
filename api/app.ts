@@ -154,7 +154,7 @@ async function createOrder(req: VercelRequest) {
   let invoiceUrl: string | undefined;
   if (order.payMethod === 'online') {
     try {
-      invoiceUrl = await createInvoiceLink(order, s.stored.shopName, paymentToken(s.priv));
+      invoiceUrl = await createInvoiceLink(order, s.stored.shopName, paymentToken(s.priv), appUrl(req));
     } catch (e) {
       console.error('invoice', (e as Error).message);
       await deleteOrder(d, order.id);
@@ -225,7 +225,7 @@ async function orderAction(req: VercelRequest) {
   if (b.action === 'pay') {
     if (o.status !== 'pending_payment' || !s.pub.payments.online || !c.user) throw new HttpError(409, 'cannot_pay');
     try {
-      return { ok: true, invoiceUrl: await createInvoiceLink(o, s.stored.shopName, paymentToken(s.priv)) };
+      return { ok: true, invoiceUrl: await createInvoiceLink(o, s.stored.shopName, paymentToken(s.priv), appUrl(req)) };
     } catch (e) {
       console.error('invoice', (e as Error).message);
       throw new HttpError(502, 'payment_error');

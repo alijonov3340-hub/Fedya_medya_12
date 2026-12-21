@@ -7,7 +7,7 @@ import { navigate } from '../lib/router';
 import { haptic } from '../lib/telegram';
 import { toast, toggleFav, useStore } from '../store';
 import { Icon } from './Icons';
-import { ProductMedia } from './Media';
+import { defaultColor, ProductMedia } from './Media';
 import { discountPct, Price } from './ui';
 
 export function FavButton({ id, className = '' }: { id: string; className?: string }) {
@@ -62,7 +62,7 @@ export const ProductCard = memo(function ProductCard({ p, rail }: { p: Product; 
       aria-label={pick(p.name, lang)}
     >
       <div className="pcard-media">
-        <ProductMedia product={p} color={p.colors[0]?.id} />
+        <ProductMedia product={p} color={defaultColor(p)} />
         <Badges p={p} />
         <FavButton id={p.id} />
         {!p.inStock && <span className="pcard-oos">{t.out_of_stock}</span>}

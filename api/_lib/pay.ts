@@ -11,7 +11,15 @@ const LABEL = {
   delivery: { uz: 'Yetkazib berish', ru: 'Доставка', en: 'Delivery' },
 };
 
-export async function createInvoiceLink(o: Order, shopName: string, token: string): Promise<string> {
+/** Rasm manzilini to'liq (https://...) qiladi: ilova bilan keladigan fotolar "/products/..." ko'rinishida saqlanadi. */
+export function absImage(u: string | undefined | null, base: string): string {
+  if (!u) return '';
+  if (/^https:\/\//.test(u)) return u;
+  return u.startsWith('/') && /^https:\/\//.test(base) ? base.replace(/\/+$/, '') + u : '';
+}
+
+/** base — ilova manzili (appUrl): nisbiy rasm manzillarini to'liq qilish uchun. */
+export async function createInvoiceLink(o: Order, shopName: string, token: string, base = ''): Promise<string> {
   const lang = o.lang;
   const goods = o.subtotal - o.discount;
   const prices = [{ label: pick(LABEL.goods, lang) + (o.discount ? ` (−${o.discount})` : ''), amount: goods * 100 }];
@@ -20,7 +28,7 @@ export async function createInvoiceLink(o: Order, shopName: string, token: strin
     .map((l) => `${pick(l.name, lang)} (${pick(l.colorName, lang)}, ${l.size}) ×${l.qty}`)
     .join('; ')
     .slice(0, 250);
-  const photo = o.items.find((l) => l.image && /^https:\/\//.test(l.image))?.image;
+  const photo = o.items.map((l) => absImage(l.image, base)).find(Boolean);
   return tg<string>('createInvoiceLink', {
     title: `${shopName} #${o.id}`.slice(0, 32),
     description: description || `#${o.id}`,

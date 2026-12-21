@@ -13,6 +13,12 @@ export function imagesFor(p: Product, color?: string): ProductImage[] {
   return generic.length ? generic : p.images;
 }
 
+/** Boshlang'ich rang: birinchi rasm biror rangga bog'langan bo'lsa — o'sha (foto va tanlangan rang mos tushadi). */
+export function defaultColor(p: Product): string | undefined {
+  const first = p.images[0]?.color;
+  return first && p.colors.some((c) => c.id === first) ? first : p.colors[0]?.id;
+}
+
 export function Img({ src, tone, alt = '', eager, fit = 'cover' }: { src: string; tone?: string; alt?: string; eager?: boolean; fit?: 'cover' | 'contain' }) {
   const [loaded, setLoaded] = useState(false);
   return (

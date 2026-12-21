@@ -12,6 +12,7 @@ import { type Db, getDb, kvDel, kvGet, kvSet } from './_lib/db.js';
 import { webLinkOk } from './_lib/auth.js';
 import { type AdminEntry, dbAdmins, getOrder, isAdmin, linkWebOrder, loadSettings, setOrderPaid, setOrderStatus } from './_lib/data.js';
 import { afterNewOrder, afterReceipt, afterStatus, confirmReceipt, reportNotReceived } from './_lib/flow.js';
+import { absImage } from './_lib/pay.js';
 import { body, HttpError } from './_lib/http.js';
 import { adminKeyboard, adminTargets, customerKeyboard, notifyCustomer, refreshAdminMessages, SHORT, showReceiptResult } from './_lib/notify.js';
 import { appUrl, botToken, envAdminChats, esc, isHttps, tg, webhookSecret } from './_lib/tg.js';
@@ -152,7 +153,7 @@ async function onMessage(msg: Msg, req: VercelRequest) {
     const price = `${p.price.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} ${lang === 'ru' ? 'сум' : lang === 'en' ? 'UZS' : "so'm"}`;
     const caption = `<b>${esc(pick(p.name, lang))}</b>\n${esc(price)}\n\n${esc(pick(p.description, lang)).slice(0, 700)}`;
     const kb = { inline_keyboard: [[{ text: pick(TXT.view, lang), ...web(`?p=${encodeURIComponent(id)}`) }]] };
-    const photo = p.images?.[0]?.url;
+    const photo = absImage(p.images?.[0]?.url, url);
     if (isHttps(photo)) {
       try {
         await tg('sendPhoto', { chat_id: chat.id, photo, caption, parse_mode: 'HTML', reply_markup: kb });
