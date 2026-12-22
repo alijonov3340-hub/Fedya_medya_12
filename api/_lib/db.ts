@@ -10,6 +10,7 @@ import {
   PHOTO_BANNERS,
   PRODUCT_PHOTOS,
   PRODUCT_PHOTOS_V1,
+  PRODUCT_PHOTOS_V2,
   SEED_BANNERS,
   SEED_CATEGORIES,
   SEED_PROMOS,
@@ -42,7 +43,7 @@ function create(): Db | null {
   };
 }
 
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 const DDL = [
   `create table if not exists kv (
@@ -85,6 +86,8 @@ const DDL = [
   productPhotosSql(),
   // 6: har rang uchun alohida foto — bir marta, faqat rasmlari hali schema 5 dagidek turgan namunalarga
   productColorPhotosSql(),
+  // 7: aniqroq bo'yalgan (-v2) fotolar — bir marta, faqat rasmlari hali schema 6 dagidek turgan namunalarga
+  productColorPhotos2Sql(),
 ];
 
 /**
@@ -152,6 +155,37 @@ function productColorPhotosSql() {
    update items i set data = jsonb_set(i.data, '{images}', n.images), updated_at = now()
    from n
    where i.kind = 'product' and i.id = n.id and n.images is not null
+     and exists (select 1 from flag) and exists (select 1 from kv where key = 'seeded')`;
+}
+
+/**
+ * Namuna mahsulotlarda schema 6 fotolari (PRODUCT_PHOTOS_V2) turgan bo'lsa, ularni aniqroq bo'yalgan fotolarga
+ * (PRODUCT_PHOTOS) bir marta almashtiradi: belgi — kv 'upgrade:product-colors-2'.
+ * Bazadagi ro'yxat V2 ga (to'liq yoki schema 6 dagidek mahsulot ranglari bo'yicha saralangan holda) aynan teng bo'lsagina —
+ * egasi rasm qo'shgan, o'chirgan yoki tartibini o'zgartirgan bo'lsa tegmaydi. Yangi ro'yxat ham mahsulot ranglari bo'yicha saralanadi.
+ */
+function productColorPhotos2Sql() {
+  const lit = (v: string) => `'${v.replace(/'/g, "''")}'`;
+  const rows = Object.entries(PRODUCT_PHOTOS_V2)
+    .filter(([id]) => PRODUCT_PHOTOS[id])
+    .map(([id, old]) => `(${lit(id)}, ${lit(JSON.stringify(old))}::jsonb, ${lit(JSON.stringify(PRODUCT_PHOTOS[id]))}::jsonb)`)
+    .join(',\n       ');
+  const byColors = (list: string) => `(
+       select jsonb_agg(x.e order by x.o) from jsonb_array_elements(${list}) with ordinality as x(e, o)
+       where x.e->>'color' is null
+          or exists (select 1 from jsonb_array_elements(case when jsonb_typeof(i.data->'colors') = 'array'
+                                                            then i.data->'colors' else '[]'::jsonb end) c
+                     where c->>'id' = x.e->>'color'))`;
+  return `with flag as (
+     insert into kv (key, value) values ('upgrade:product-colors-2', 'true'::jsonb) on conflict do nothing returning 1),
+   v(id, old, images) as (values ${rows}),
+   n as (
+     select i.id, v.old, ${byColors('v.old')} as old_f, ${byColors('v.images')} as images
+     from items i join v on i.kind = 'product' and i.id = v.id)
+   update items i set data = jsonb_set(i.data, '{images}', n.images), updated_at = now()
+   from n
+   where i.kind = 'product' and i.id = n.id and n.images is not null
+     and (i.data->'images' = n.old or i.data->'images' = n.old_f)
      and exists (select 1 from flag) and exists (select 1 from kv where key = 'seeded')`;
 }
 

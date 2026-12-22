@@ -49,7 +49,9 @@ Erkaklar kiyimlari onlayn do'koni (Telegram Mini App), premium dizayn, yorug'/qo
     5: namuna mahsulotlarga rangli fotolar bir marta qo'yiladi — faqat rasmi yo'q va nomi (uz) seed'dagidek qolganlarga,
     belgi `kv` → `upgrade:product-photos`;
     6: namunalarda har rang uchun foto — rasmlari hali aynan `PRODUCT_PHOTOS_V1` dagidek turganlarga bir marta
-    `PRODUCT_PHOTOS` qo'yiladi (mahsulotda yo'q rangning fotosi qo'shilmaydi), belgi `kv` → `upgrade:product-colors`),
+    `PRODUCT_PHOTOS` qo'yiladi (mahsulotda yo'q rangning fotosi qo'shilmaydi), belgi `kv` → `upgrade:product-colors`;
+    7: aniqroq bo'yalgan `-v2` fotolar — rasmlari hali aynan `PRODUCT_PHOTOS_V2` dagidek (to'liq yoki mahsulot ranglari
+    bo'yicha saralangan) turganlarga bir marta `PRODUCT_PHOTOS` qo'yiladi, belgi `kv` → `upgrade:product-colors-2`),
     `tg.ts` (Bot API, webhook secret = sha256("webhook:"+BOT_TOKEN) ning birinchi 48 belgisi),
     `auth.ts` (Telegram foydalanuvchisi yoki saytdagi mijoz, IP xeshi, `w_` havola kodi), `pay.ts`,
     `notify.ts`, `media.ts` (rasmlar Vercel Blob'ga; Blob bo'lmasa yoki 15 s da javob bermasa — bazaga),
@@ -86,15 +88,21 @@ Yuzi taniladigan odamlar va o'qiladigan brend belgilari yo'q rasmlar tanlangan.
 ## Mahsulot fotolari (`public/products/`)
 18 ta namuna mahsulotning rangli fotolari (`shared/seed.ts` → `PRODUCT_PHOTOS`) ilova bilan birga keladi — har rang uchun
 alohida foto (rang tanlansa, kiyim rangi ham o'zgaradi). Asl fotolar quyidagi jadvalda; qolgan ranglar ulardan kompyuterda
-qayta bo'yalgan (faqat kiyim, fon o'zgarmagan; LAB rang siljitish + niqob): `<mahsulot>-<rang>-v1.jpg`, masalan
-`coat-wool-grey`. Chino, jogger va shortik asl fotosida bir nechta rangli kiyim bor — ularda hamma kiyim bir rangga bo'yalgan.
-`PRODUCT_PHOTOS_V1` — birinchi navbat ro'yxati (schema 6 migratsiyasi uchun, o'zgartirmang); uning fayllari ham qoladi
-(eski buyurtmalar va egasi saqlab qolgan mahsulotlar ishlatadi). Fayllar:
-`/products/<nom>-v1.jpg` (1200×1500, mahsulot sahifasi) va `/products/<nom>-v1-s.jpg` (560×700, kartochkalar), 4:5 kesilgan.
+qayta bo'yalgan — faqat kiyim, fon o'zgarmagan. Hozirgi usul (`-v2` fayllar): kiyim chegarasi — ISNet siluet modeli
+(`@imgly/background-removal-node` ichidagi `isnet` ONNX, faqat lokal ishlov uchun, loyihaga qo'shilmagan) + rang chegaralari,
+chetlari yo'naltirilgan filtr (guided filter) bilan fotodagi haqiqiy chegaraga yopishtirilgan; LAB fazosida soya (silliq qism)
+va tekstura alohida o'tkazilgan, oq/kulrang/qora — neytral ohangda. Qora krossovkada faqat ustki qismi qora (taglik krem rangda).
+Shortik (bej) va jogger (kulrang) — asl fotodan kesib olingan haqiqiy kiyim (`shorts-beige-v2`, `joggers-grey-v2`; mayda
+ip qoldiqlari o'chirilgan), ularning boshqa ranglari shu kesimdan bo'yalgan. Chino fotolari birinchi usulda qolgan (`-v1`).
+Nomlash: `<mahsulot>-<rang>-v<N>.jpg`, masalan `coat-wool-grey-v2`.
+`PRODUCT_PHOTOS_V1` (schema 5) va `PRODUCT_PHOTOS_V2` (schema 6, birinchi usulda bo'yalgan `-v1` fayllar) — eski ro'yxatlar,
+migratsiyalar ular bilan solishtiradi: o'zgartirmang; ularning fayllari ham qoladi (eski buyurtmalar va egasi saqlab qolgan
+mahsulotlar ishlatadi). Fayllar: `/products/<nom>-v<N>.jpg` (1200×1500, mahsulot sahifasi) va `/products/<nom>-v<N>-s.jpg`
+(560×700, kartochkalar), 4:5 kesilgan.
 Fotoning `color` i bo'lsa — o'sha rang tanlanganda chiqadi; birinchi fotoning rangi kartochka va mahsulot sahifasida
 boshlang'ich rang bo'ladi (`src/components/Media.tsx` → `defaultColor`). Bot (`/start p_`) va to'lov (`createInvoiceLink`)
 nisbiy yo'lni ilova manziliga qo'shib to'liq https qiladi (`api/_lib/pay.ts` → `absImage`).
-`vercel.json` da 1 yillik kesh — foto almashsa, nomini ham o'zgartiring (`-v2`) va migratsiya yozing.
+`vercel.json` da 1 yillik kesh — foto almashsa, nomini ham o'zgartiring (keyingisi `-v3`) va migratsiya yozing.
 Fotolar `pexels.com` dan, [Pexels License](https://www.pexels.com/license/) (tijoratda bepul, muallifni ko'rsatish shart emas).
 Yuzlar kadrga kirmagan; ko'rinadigan brend yozuvlari o'chirilgan (OpenCV inpaint).
 | Fayl (`<nom>`) | Manba (izoh) |
@@ -114,8 +122,8 @@ Yuzlar kadrga kirmagan; ko'rinadigan brend yozuvlari o'chirilgan (OpenCV inpaint
 | `coat-wool-beige` | [pexels.com/photo/5424909](https://www.pexels.com/photo/5424909/) |
 | `jeans-slim-denim` | [pexels.com/photo/4546763](https://www.pexels.com/photo/4546763/) |
 | `pants-chino` | [pexels.com/photo/20094389](https://www.pexels.com/photo/20094389/) — cho'ntak yorliqlari o'chirilgan |
-| `joggers` | [pexels.com/photo/31961165](https://www.pexels.com/photo/31961165/) — bosma yozuvsiz qismi kesib olingan |
-| `shorts` | [pexels.com/photo/30710089](https://www.pexels.com/photo/30710089/) |
+| `joggers` | [pexels.com/photo/31961165](https://www.pexels.com/photo/31961165/) — bosma yozuvsiz qismi kesib olingan; `joggers-grey-v2`: oldingi kulrang jogger |
+| `shorts` | [pexels.com/photo/30710089](https://www.pexels.com/photo/30710089/) — `shorts-beige-v2`: bej shortikning cho'ntak qismi kesib olingan |
 | `sneakers-street-white` | [pexels.com/photo/28939071](https://www.pexels.com/photo/28939071/) |
 | `shoes-classic-black` | [pexels.com/photo/15557047](https://www.pexels.com/photo/15557047/) — ichki tagcharmdagi yozuv o'chirilgan |
 | `shoes-classic-brown` | [pexels.com/photo/298863](https://www.pexels.com/photo/298863/) |

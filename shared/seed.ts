@@ -210,15 +210,17 @@ const RAW: P[] = [
  * Namuna mahsulotlarning rangli fotolari (Pexels litsenziyasi: tijoratda bepul, muallifni ko'rsatish shart emas).
  * Fayllar ilova bilan birga keladi — public/products/: katta (1200×1500) va kartochka uchun kichik (560×700).
  * Rangi ko'rsatilgan foto o'sha rang tanlanganda chiqadi; birinchi fotoning rangi — boshlang'ich rang.
- * Ishlayotgan do'konga bir marta qo'shiladi (api/_lib/db.ts, schema 5 va 6), faqat egasi rasmini o'zgartirmagan namunalarga.
- * Manbalar ro'yxati — CLAUDE.md. Fayl nomidagi -v1: foto almashtirilsa, nom ham o'zgarsin (brauzer keshi uchun).
+ * Ishlayotgan do'konga bir marta qo'shiladi (api/_lib/db.ts, schema 5, 6 va 7), faqat egasi rasmini o'zgartirmagan namunalarga.
+ * Manbalar ro'yxati — CLAUDE.md. Fayl nomidagi -v1/-v2: foto almashtirilsa, nom ham o'zgarsin (brauzer keshi uchun).
  */
-const ph = (name: string, tone: string, color?: string): ProductImage => ({
-  url: `/products/${name}-v1.jpg`,
-  thumb: `/products/${name}-v1-s.jpg`,
+const ph = (name: string, tone: string, color?: string, v = 1): ProductImage => ({
+  url: `/products/${name}-v${v}.jpg`,
+  thumb: `/products/${name}-v${v}-s.jpg`,
   tone,
   ...(color ? { color } : {}),
 });
+/** Yangilangan (aniqroq bo'yalgan yoki haqiqiy) foto: `<nom>-v2.jpg`. */
+const ph2 = (name: string, tone: string, color: string): ProductImage => ph(name, tone, color, 2);
 
 /**
  * Birinchi navbat (schema 5) fotolari — har mahsulotda 1–2 ta asl foto. O'ZGARTIRMANG: schema 6 migratsiyasi
@@ -247,11 +249,10 @@ export const PRODUCT_PHOTOS_V1: Record<string, ProductImage[]> = {
 };
 
 /**
- * Hozirgi fotolar: mahsulotning HAR rangi uchun alohida foto. Asl fotodan boshqa ranglar kompyuterda qayta bo'yalgan
- * (faqat kiyim, fon o'zgarmagan). Chino, jogger va shortik asl fotosida bir nechta rangli kiyim bor edi —
- * ularda har rang uchun hamma kiyim bir xil rangga bo'yalgan foto.
+ * Ikkinchi navbat (schema 6) fotolari — har rang uchun foto, birinchi usulda bo'yalgan. O'ZGARTIRMANG: schema 7
+ * migratsiyasi bazadagi rasmlar shu ro'yxatga teng bo'lsa ularni PRODUCT_PHOTOS ga almashtiradi. Fayllar qoladi.
  */
-export const PRODUCT_PHOTOS: Record<string, ProductImage[]> = {
+export const PRODUCT_PHOTOS_V2: Record<string, ProductImage[]> = {
   'tee-oversize': [
     ph('tee-oversize-beige', '#e2ddd4', 'beige'),
     ph('tee-oversize-black', '#565656', 'black'),
@@ -315,6 +316,77 @@ export const PRODUCT_PHOTOS: Record<string, ProductImage[]> = {
   'shoes-classic': [ph('shoes-classic-black', '#b7b7b7', 'black'), ph('shoes-classic-brown', '#64452f', 'brown')],
   'cap': [ph('cap-beige', '#9d9297', 'beige'), ph('cap-black', '#80787b', 'black'), ph('cap-navy', '#7f7980', 'navy')],
   'belt': [ph('belt-black', '#535254', 'black'), ph('belt-brown', '#8f796b', 'brown')],
+};
+
+/**
+ * Hozirgi fotolar: mahsulotning HAR rangi uchun alohida foto. Boshqa ranglar asl fotodan kompyuterda qayta bo'yalgan
+ * (faqat kiyim; chegarasi aniq, soya va tekstura saqlangan, fon o'zgarmagan) — `-v2` fayllar.
+ * Shortik (bej) va jogger (kulrang) — asl fotodan kesib olingan haqiqiy kiyim, ularning boshqa ranglari shundan bo'yalgan.
+ * Krossovkaning qora rangida faqat ustki qismi qora, tagligi krem rangda qolgan. Chino fotolari o'zgarmagan (v1).
+ */
+export const PRODUCT_PHOTOS: Record<string, ProductImage[]> = {
+  'tee-oversize': [
+    ph('tee-oversize-beige', '#e2ddd4', 'beige'),
+    ph('tee-oversize-black', '#565656', 'black'),
+    ph2('tee-oversize-white', '#e4e3e1', 'white'),
+  ],
+  'tee-premium': [
+    ph('tee-premium-grey', '#cdc1b8', 'grey'),
+    ph2('tee-premium-navy', '#aca4a2', 'navy'),
+    ph2('tee-premium-olive', '#bbb2a1', 'olive'),
+  ],
+  'polo-classic': [
+    ph('polo-classic-navy', '#282f38', 'navy'),
+    ph2('polo-classic-white', '#d3cec9', 'white'),
+    ph2('polo-classic-olive', '#6e7152', 'olive'),
+  ],
+  'shirt-oxford': [ph('shirt-oxford-white', '#acbcc3', 'white'), ph2('shirt-oxford-sky', '#9db0c1', 'sky')],
+  'shirt-linen': [
+    ph('shirt-linen-beige', '#cdc5c0', 'beige'),
+    ph('shirt-linen-beige-2', '#d2c8c3', 'beige'),
+    ph2('shirt-linen-white', '#ccc5c0', 'white'),
+    ph2('shirt-linen-white-2', '#cec7c3', 'white'),
+  ],
+  'hoodie-urban': [
+    ph('hoodie-urban-black', '#393539', 'black'),
+    ph2('hoodie-urban-grey', '#969596', 'grey'),
+    ph2('hoodie-urban-olive', '#6d7155', 'olive'),
+  ],
+  'sweater-knit': [
+    ph('sweater-knit-brown', '#d2b9ac', 'brown'),
+    ph2('sweater-knit-grey', '#cfc6be', 'grey'),
+    ph2('sweater-knit-burgundy', '#c7afaa', 'burgundy'),
+  ],
+  'jacket-bomber': [ph('jacket-bomber-black', '#2f2c2d', 'black'), ph2('jacket-bomber-olive', '#464736', 'olive')],
+  'puffer-winter': [
+    ph('puffer-winter-black', '#9e9e9e', 'black'),
+    ph('puffer-winter-black-2', '#777877', 'black'),
+    ph2('puffer-winter-navy', '#a3a7af', 'navy'),
+  ],
+  'coat-wool': [
+    ph('coat-wool-beige', '#73604c', 'beige'),
+    ph2('coat-wool-grey', '#70706f', 'grey'),
+    ph2('coat-wool-black', '#32312f', 'black'),
+  ],
+  'jeans-slim': [ph('jeans-slim-denim', '#9ea9b9', 'denim'), ph2('jeans-slim-black', '#9a9a9f', 'black')],
+  'pants-chino': [
+    ph('pants-chino-beige', '#ccb99c', 'beige'),
+    ph('pants-chino-navy', '#2c364e', 'navy'),
+    ph('pants-chino-olive', '#63694b', 'olive'),
+  ],
+  'joggers': [ph2('joggers-black', '#302e2c', 'black'), ph2('joggers-grey', '#999088', 'grey')],
+  'shorts': [
+    ph2('shorts-beige', '#bba689', 'beige'),
+    ph2('shorts-navy', '#474e61', 'navy'),
+    ph2('shorts-black', '#4c4b49', 'black'),
+  ],
+  'sneakers-street': [
+    ph('sneakers-street-white', '#cac3bc', 'white'),
+    ph2('sneakers-street-black', '#b4aea9', 'black'),
+  ],
+  'shoes-classic': [ph('shoes-classic-black', '#b7b7b7', 'black'), ph('shoes-classic-brown', '#64452f', 'brown')],
+  'cap': [ph('cap-beige', '#9d9297', 'beige'), ph2('cap-black', '#80787a', 'black'), ph2('cap-navy', '#7f7980', 'navy')],
+  'belt': [ph('belt-black', '#535254', 'black'), ph2('belt-brown', '#90796a', 'brown')],
 };
 
 export function seedProducts(now = Date.now()): Product[] {
