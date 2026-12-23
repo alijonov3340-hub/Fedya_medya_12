@@ -22,6 +22,8 @@ export interface BotStatus {
   webhook?: string;
   error?: string;
   at?: number;
+  /** eski bot (do'kon yangi botga ko'chgan) — token hech qachon kelmaydi */
+  legacy?: { username: string | null; error: string | null; from: 'vercel' | 'panel' } | null;
 }
 
 export interface AdminData {
@@ -158,6 +160,10 @@ const ERRORS: Record<string, string> = {
   broken: "Rasm fayli buzilgan. Boshqa rasm tanlang.",
   no_file: 'Rasm tanlanmadi.',
   bot_unknown: "Bot hali ulanmagan. Avval «Bot» bo'limida botni ulang.",
+  bot_token_format: "Bu bot tokeniga o'xshamaydi. @BotFather → /mybots → eski bot → API Token dan to'liq nusxalang.",
+  bot_token_invalid: "Telegram bu tokenni qabul qilmadi. Token eskirgan yoki xato nusxalangan — qayta nusxalang.",
+  same_bot: "Bu — hozirgi (yangi) botning tokeni. Bu yerga ESKI botning tokenini qo'ying.",
+  legacy_env: "Eski bot tokeni Vercel sozlamalarida (OLD_BOT_TOKEN) turibdi — uni o'sha yerda o'zgartiring.",
   env_admin: "Asosiy adminni bu yerdan o'chirib bo'lmaydi (u Vercel sozlamalarida).",
   self: "O'zingizni adminlikdan o'chira olmaysiz.",
   no_db: "Ma'lumotlar bazasi ulanmagan. Qo'llanmadagi «Neon» bo'limini bajaring.",

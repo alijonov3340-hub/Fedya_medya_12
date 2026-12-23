@@ -5,6 +5,7 @@ export const botToken = () => (process.env.BOT_TOKEN || '').trim();
 /**
  * Eski bot tokeni (ixtiyoriy, OLD_BOT_TOKEN): do'kon yangi botga ko'chganda eski bot o'chirilmaydi —
  * u faqat "yangi botga o'ting" deb javob beradi (bot.ts → onLegacyUpdate). Yangi token bilan bir xil bo'lsa — e'tiborsiz.
+ * Vercel'siz: admin panel → Bot → "Eski bot" (bazada, `kv` → `legacy-bot`); ikkalasini setup.ts → legacyToken() o'qiydi.
  */
 export const oldBotToken = () => {
   const t = (process.env.OLD_BOT_TOKEN || '').trim();
@@ -32,10 +33,13 @@ export function tg<T = any>(method: string, body: Record<string, unknown> = {}):
   return tgCall<T>(botToken(), method, body);
 }
 
-/** Eski bot nomidan (OLD_BOT_TOKEN) — faqat ko'chish xabarlari uchun. */
-export function tgOld<T = any>(method: string, body: Record<string, unknown> = {}): Promise<T> {
-  return tgCall<T>(oldBotToken(), method, body);
+/** Boshqa bot nomidan (eski bot) — faqat ko'chish xabarlari uchun. */
+export function tgWith<T = any>(token: string, method: string, body: Record<string, unknown> = {}): Promise<T> {
+  return tgCall<T>(token, method, body);
 }
+
+/** Bot tokeni ko'rinishi: 123456789:AA… */
+export const isBotToken = (t: string) => /^\d{5,15}:[A-Za-z0-9_-]{30,60}$/.test(t);
 
 /** Fayl bilan (multipart/form-data): masalan setMyProfilePhoto. */
 export function tgUpload<T = any>(method: string, fields: Record<string, string>, files: Record<string, { data: Blob; name: string }>) {

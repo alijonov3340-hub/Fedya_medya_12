@@ -4,9 +4,9 @@
  */
 import crypto from 'node:crypto';
 import type { VercelRequest } from '@vercel/node';
-import { type Db, getDb, kvGet, kvSet } from './db.js';
+import { type Db, getDb, kvDel, kvGet, kvSet } from './db.js';
 import { type BotState, loadSettings } from './data.js';
-import { appUrl, botToken, oldBotToken, tg, tgOld, tgUpload, webhookSecret } from './tg.js';
+import { appUrl, botToken, oldBotToken, tg, tgUpload, tgWith, webhookSecret } from './tg.js';
 import { pick } from '../../shared/shop.js';
 
 const SETUP_VERSION = 5;
@@ -14,7 +14,21 @@ const SETUP_VERSION = 5;
 const AVATAR = { tag: 'v1', path: '/brand/bot-avatar-v1.jpg' };
 let checkedThisInstance = false;
 
-const tokenTag = () => crypto.createHash('sha256').update(`${botToken()}|${oldBotToken()}`).digest('hex').slice(0, 10);
+const tokenTag = (legacy: string) => crypto.createHash('sha256').update(`${botToken()}|${legacy}`).digest('hex').slice(0, 10);
+
+/** Eski bot tokeni: Vercel'dagi OLD_BOT_TOKEN, bo'lmasa admin panelda kiritilgani (`kv` → `legacy-bot`). */
+export async function legacyToken(d: Db | null): Promise<{ token: string; fromEnv: boolean }> {
+  const env = oldBotToken();
+  if (env) return { token: env, fromEnv: true };
+  const st = d ? await kvGet<{ token?: string } | null>(d, 'legacy-bot', null) : null;
+  const token = (st?.token || '').trim();
+  return { token: token && token !== botToken() ? token : '', fromEnv: false };
+}
+
+export async function saveLegacyToken(d: Db, token: string) {
+  if (token) await kvSet(d, 'legacy-bot', { token, at: Date.now() });
+  else await kvDel(d, 'legacy-bot');
+}
 
 export async function botInfo(d: Db | null): Promise<BotState | null> {
   return d ? kvGet<BotState | null>(d, 'bot', null) : null;
@@ -28,7 +42,7 @@ export async function maybeSetupBot(req: VercelRequest) {
   if (!d) return;
   const url = appUrl(req);
   const st = (await botInfo(d)) || {};
-  const ver = `${SETUP_VERSION}|${url}|${tokenTag()}`;
+  const ver = `${SETUP_VERSION}|${url}|${tokenTag((await legacyToken(d)).token)}`;
   const now = Date.now();
   if (st.setupVer !== ver) {
     if (st.tryAt && now - st.tryAt < 60_000) return;
@@ -108,12 +122,13 @@ export async function setupBot(d: Db | null, url: string, force: boolean) {
     }
     steps.push('Bot tavsifi (uz/ru/en)');
     const avatar = await setAvatar(url, me.id, st.avatar, steps);
-    const legacy = oldBotToken() ? await setupLegacyBot(url, me.username, shop, steps) : undefined;
+    const lt = (await legacyToken(d)).token;
+    const legacy = lt ? await setupLegacyBot(lt, url, me.username, shop, steps) : undefined;
     const next: BotState = {
       ...st,
       avatar,
       legacy,
-      setupVer: `${SETUP_VERSION}|${url}|${tokenTag()}`,
+      setupVer: `${SETUP_VERSION}|${url}|${tokenTag(lt)}`,
       at: Date.now(),
       meAt: Date.now(),
       tryAt: undefined,
@@ -180,12 +195,13 @@ const LEGACY_TEXT = {
  * "Do'kon" menyu tugmasi olib tashlanadi (eski botdan ochilgan ilova imzosi endi tekshiruvdan o'tmaydi),
  * buyruqlar — faqat /start. Javoblarni bot.ts → onLegacyUpdate beradi.
  */
-async function setupLegacyBot(url: string, newUsername: string, shop: string, steps: string[]): Promise<BotState['legacy']> {
+async function setupLegacyBot(token: string, url: string, newUsername: string, shop: string, steps: string[]): Promise<BotState['legacy']> {
+  const tgOld = <T = any>(method: string, body: Record<string, unknown> = {}) => tgWith<T>(token, method, body);
   try {
     const old = await tgOld<{ id: number; username: string }>('getMe');
     await tgOld('setWebhook', {
       url: `${url}/api/bot`,
-      secret_token: webhookSecret(oldBotToken()),
+      secret_token: webhookSecret(token),
       allowed_updates: ['message', 'callback_query', 'pre_checkout_query'],
       max_connections: 10,
     });

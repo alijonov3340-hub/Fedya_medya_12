@@ -22,8 +22,8 @@ import { blobEnabled, decodeImage, storeImage } from './_lib/media.js';
 import { notifyReviewReply, refreshAdminMessages } from './_lib/notify.js';
 import { deleteReview, getReview, hideReview, listReviews, replyReview, reviewCounts, type ReviewFilter } from './_lib/reviews.js';
 import { testPaymentToken } from './_lib/pay.js';
-import { botInfo, setupBot } from './_lib/setup.js';
-import { appUrl, envAdminUsers, tg } from './_lib/tg.js';
+import { botInfo, legacyToken, saveLegacyToken, setupBot } from './_lib/setup.js';
+import { appUrl, botToken, envAdminUsers, isBotToken, tg, tgWith } from './_lib/tg.js';
 
 type OrderX = Order & { adminMsgs?: { chat: string; id: number }[] };
 
@@ -157,7 +157,7 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
 
   /* ---------- katalog ---------- */
   catalog: async (_req, d) => {
-    const [products, categories, banners, promos, s, admins, bot] = await Promise.all([
+    const [products, categories, banners, promos, s, admins, bot, legacy] = await Promise.all([
       loadItems<Product>(d, 'product'),
       loadItems<Category>(d, 'category'),
       loadItems<Banner>(d, 'banner'),
@@ -165,6 +165,7 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
       loadSettings(d),
       dbAdmins(d),
       botInfo(d),
+      legacyToken(d),
     ]);
     const token = paymentToken(s.priv);
     return {
@@ -178,7 +179,19 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
         onlineEnabled: s.priv.onlineEnabled !== false,
         onlineLabel: s.priv.onlineLabel,
       },
-      bot: bot ? { username: bot.username, mainApp: !!bot.mainApp, webhook: bot.webhook, error: bot.error, at: bot.at } : null,
+      bot: bot
+        ? {
+            username: bot.username,
+            mainApp: !!bot.mainApp,
+            webhook: bot.webhook,
+            error: bot.error,
+            at: bot.at,
+            // eski bot: tokenning o'zi hech qachon qaytarilmaydi
+            legacy: legacy.token
+              ? { username: bot.legacy?.username || null, error: bot.legacy?.error || null, from: legacy.fromEnv ? 'vercel' : 'panel' }
+              : null,
+          }
+        : null,
       blob: blobEnabled(),
       adminCount: new Set([...envAdminUsers(), ...admins.map((a) => a.id)]).size,
     };
@@ -357,6 +370,38 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
   },
 
   /* ---------- bot ---------- */
+  /** Eski bot tokeni (do'kon yangi botga ko'chgan): saqlash yoki olib tashlash. Token javobda qaytmaydi. */
+  'bot.legacy': async (req, d, b) => {
+    const cur = await legacyToken(d);
+    if (cur.fromEnv) throw new HttpError(409, 'legacy_env');
+    const st = await botInfo(d);
+    if (b.remove) {
+      if (cur.token) await tgWith(cur.token, 'deleteWebhook', {}).catch(() => {});
+      await saveLegacyToken(d, '');
+      if (st) await kvSet(d, 'bot', { ...st, legacy: undefined });
+      return { ok: true, legacy: null };
+    }
+    const token = str(b.token, 120).replace(/\s+/g, '');
+    if (token === botToken()) throw new HttpError(400, 'same_bot');
+    if (!isBotToken(token)) throw new HttpError(400, 'bot_token_format');
+    let me: { id: number; username: string };
+    try {
+      me = await tgWith(token, 'getMe');
+    } catch {
+      throw new HttpError(400, 'bot_token_invalid');
+    }
+    if (st?.id && me.id === st.id) throw new HttpError(400, 'same_bot');
+    await saveLegacyToken(d, token);
+    const r = await setupBot(d, appUrl(req), true);
+    const next = await botInfo(d);
+    return {
+      ok: r.ok && !next?.legacy?.error,
+      steps: r.steps,
+      error: 'error' in r ? r.error : undefined,
+      legacy: { username: next?.legacy?.username || me.username, error: next?.legacy?.error || null, from: 'panel' },
+    };
+  },
+
   'bot.setup': async (req, d) => {
     const r = await setupBot(d, appUrl(req), true);
     let webhook: unknown = null;

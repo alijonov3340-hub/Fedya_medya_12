@@ -16,7 +16,8 @@ import { afterNewOrder, afterReceipt, afterStatus, confirmReceipt, reportNotRece
 import { absImage } from './_lib/pay.js';
 import { body, HttpError } from './_lib/http.js';
 import { adminKeyboard, adminTargets, customerKeyboard, notifyCustomer, refreshAdminMessages, SHORT, showReceiptResult } from './_lib/notify.js';
-import { appUrl, botToken, envAdminChats, esc, isHttps, oldBotToken, tg, tgOld, webhookSecret } from './_lib/tg.js';
+import { appUrl, botToken, envAdminChats, esc, isHttps, tg, tgWith, webhookSecret } from './_lib/tg.js';
+import { legacyToken } from './_lib/setup.js';
 
 type OrderX = Order & { adminMsgs?: { chat: string; id: number }[] };
 type Msg = {
@@ -399,7 +400,8 @@ async function newBotUsername(): Promise<string> {
   return (await tg<{ username: string }>('getMe')).username;
 }
 
-async function onLegacyUpdate(update: any) {
+async function onLegacyUpdate(update: any, token: string) {
+  const tgOld = (method: string, b: Record<string, unknown>) => tgWith(token, method, b);
   const nu = await newBotUsername();
   if (update.pre_checkout_query) {
     const pq = update.pre_checkout_query;
@@ -427,16 +429,17 @@ async function onLegacyUpdate(update: any) {
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(200).send('ok');
   const secret = req.headers['x-telegram-bot-api-secret-token'];
-  if (oldBotToken() && secret === webhookSecret(oldBotToken())) {
+  if (!botToken() || !secret) return res.status(401).send('unauthorized');
+  if (secret !== webhookSecret()) {
+    // eski bot (ko'chgan do'kon) — o'z maxfiy kaliti bilan keladi
+    const lt = typeof secret === 'string' ? (await legacyToken(await getDb())).token : '';
+    if (!lt || secret !== webhookSecret(lt)) return res.status(401).send('unauthorized');
     try {
-      await onLegacyUpdate(body(req));
+      await onLegacyUpdate(body(req), lt);
     } catch (e) {
       console.error('legacy bot update failed', e);
     }
     return res.status(200).send('ok');
-  }
-  if (!botToken() || secret !== webhookSecret()) {
-    return res.status(401).send('unauthorized');
   }
   let update: any = {};
   try {

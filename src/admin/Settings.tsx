@@ -470,6 +470,8 @@ export function BotPage() {
         </Card>
       )}
 
+      <LegacyBotCard newBot={bot?.username} />
+
       <Card title="Asosiy ilovani sozlash (BotFather)">
         <ol className="adm-steps">
           <li>
@@ -494,3 +496,102 @@ export function BotPage() {
     </Page>
   );
 }
+
+/**
+ * Eski bot: do'kon yangi botga ko'chganda eski botning tokeni shu yerga qo'yiladi — eski bot unga yozganlarga
+ * "yangi botga ko'chdik" deb javob beradi. Token bazaga yoziladi, panelga qaytib kelmaydi.
+ */
+function LegacyBotCard({ newBot }: { newBot?: string }) {
+  const legacy = useAdmin((s) => s.data?.bot?.legacy) || null;
+  const [token, setToken] = useState('');
+  const [busy, setBusy] = useState<'save' | 'remove' | null>(null);
+  const [err, setErr] = useState('');
+
+  const save = async () => {
+    setBusy('save');
+    setErr('');
+    try {
+      const r = await adminPost<{ ok: boolean; legacy: { username: string; error: string | null } }>('bot.legacy', { token: token.trim() }, 40000);
+      setToken('');
+      if (r.legacy.error) {
+        setErr(`Token saqlandi, lekin eski botni sozlab bo'lmadi: ${r.legacy.error}`);
+        haptic.error();
+      } else {
+        toast(`@${r.legacy.username} endi yangi botga yo'naltiradi`);
+        haptic.success();
+      }
+    } catch (e) {
+      setErr(adminError(e));
+      haptic.error();
+    } finally {
+      setBusy(null);
+      void loadAdmin();
+    }
+  };
+
+  const remove = async () => {
+    if (!(await confirmDialog("Eski bot endi javob bermaydi. Davom etilsinmi?", "Olib tashlash", true))) return;
+    setBusy('remove');
+    try {
+      await adminPost('bot.legacy', { remove: true });
+      toast('Eski bot uzildi');
+    } catch (e) {
+      toast(adminError(e));
+    } finally {
+      setBusy(null);
+      void loadAdmin();
+    }
+  };
+
+  const okNow = !!legacy && !legacy.error;
+  return (
+    <Card
+      title="Eski bot"
+      aside={<span className={`adm-tag is-${legacy ? (okNow ? 'ok' : 'warn') : 'off'}`}>{legacy ? (okNow ? "Yo'naltiryapti" : 'Xato') : 'Ulanmagan'}</span>}
+    >
+      {legacy ? (
+        <>
+          <div className="adm-kv">
+            <Icon name="bot" size={19} />
+            <span>
+              <b>{legacy.username ? `@${legacy.username}` : 'Eski bot'}</b>
+              <small>
+                {okNow
+                  ? `Unga yozganlarga «Do'kon yangi botga ko'chdi${newBot ? `: @${newBot}` : ''}» deb javob beradi`
+                  : `Xato: ${legacy.error}`}
+              </small>
+            </span>
+          </div>
+          {legacy.from === 'vercel' ? (
+            <p className="adm-hint">Token Vercel sozlamalarida (OLD_BOT_TOKEN) turibdi.</p>
+          ) : (
+            <Button variant="ghost" size="sm" icon="trash" loading={busy === 'remove'} onClick={remove}>
+              Olib tashlash
+            </Button>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="adm-hint">
+            Do'kon yangi botga ko'chgan bo'lsa, eski botning tokenini shu yerga qo'ying. Shunda eski bot o'chib qolmaydi: unga kim
+            yozsa yoki eski tugmani bossa, «Do'kon yangi botga ko'chdi» deb javob beradi va yangi botga havola yuboradi.
+          </p>
+          <ol className="adm-steps">
+            <li>
+              Telegram'da <b>@BotFather</b> → <b>/mybots</b> → <b>eski botni</b> tanlang → <b>API Token</b>. Chiqqan tokenni nusxalang
+              (<b>Revoke</b> ni bosmang).
+            </li>
+            <li>Pastdagi maydonga qo'ying va «Saqlash» ni bosing. Token hech kimga ko'rinmaydi.</li>
+          </ol>
+          <Field label="Eski botning tokeni" hint="Masalan: 7123456789:AAH…" error={err || undefined}>
+            <TextInput value={token} mono maxLength={120} placeholder="Tokenni shu yerga qo'ying" onChange={(v) => { setToken(v); setErr(''); }} />
+          </Field>
+          <Button block icon="check" disabled={!token.trim()} loading={busy === 'save'} onClick={save}>
+            Saqlash
+          </Button>
+        </>
+      )}
+    </Card>
+  );
+}
+

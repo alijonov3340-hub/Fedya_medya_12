@@ -9,8 +9,8 @@ import { getDb, kvGet } from './_lib/db.js';
 import { type BotState, dbAdmins, loadSettings, paymentToken } from './_lib/data.js';
 import { getUploadDiag, type UploadDiag } from './_lib/diag.js';
 import { blobEnabled } from './_lib/media.js';
-import { setupBot } from './_lib/setup.js';
-import { appUrl, botToken, envAdminChats, esc, oldBotToken, tg } from './_lib/tg.js';
+import { legacyToken, setupBot } from './_lib/setup.js';
+import { appUrl, botToken, envAdminChats, esc, tg } from './_lib/tg.js';
 
 const row = (ok: boolean | null, title: string, detail: string) =>
   `<li><span class="i">${ok === null ? '•' : ok ? '✅' : '⚠️'}</span><div><b>${title}</b><br><small>${detail}</small></div></li>`;
@@ -29,9 +29,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   out.blob = blobEnabled();
   out.botToken = !!botToken();
-  out.oldBotToken = !!oldBotToken();
   out.adminChats = envAdminChats().length;
 
+  const legacy = await legacyToken(d).catch(() => ({ token: '', fromEnv: false }));
+  out.oldBotToken = !!legacy.token;
+  out.oldBotTokenFrom = legacy.token ? (legacy.fromEnv ? 'vercel' : 'panel') : null;
   let setup: Awaited<ReturnType<typeof setupBot>> | null = null;
   if (botToken()) {
     const st = d ? await kvGet<BotState | null>(d, 'bot', null) : null;
@@ -58,7 +60,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           username: bot.username,
           mainApp: !!bot.mainApp,
           avatar: bot.avatar || null,
-          legacy: oldBotToken() && bot.legacy ? { username: bot.legacy.username || null, error: bot.legacy.error || null } : null,
+          legacy: legacy.token && bot.legacy ? { username: bot.legacy.username || null, error: bot.legacy.error || null } : null,
         }
       : null;
     // Rasm yuklash: nechtasi yuklandi va oxirgi xatolar (shaxsiy ma'lumotsiz)
@@ -91,7 +93,7 @@ small{color:#77716a}code{background:#f1efe9;padding:1px 6px;border-radius:6px}
 ${row(!!out.botToken, 'Bot tokeni', out.botToken ? 'Vercel sozlamalarida bor (BOT_TOKEN)' : "Yo'q — Vercel → Settings → Environment Variables → BOT_TOKEN qo'shing va Redeploy qiling")}
 ${row(setup ? setup.ok : null, 'Botni ulash', setup ? (setup.ok ? setup.steps.map(esc).join('<br>') : esc(('error' in setup && setup.error) || 'xato')) : "Yaqinda bajarilgan — 20 soniyadan keyin qayta urinib ko'ring")}
 ${row(w ? !w.error && !w.lastError && !!w.url : null, 'Webhook', w ? esc(w.error || (w.lastError ? `Oxirgi xato: ${w.lastError}` : w.url || "o'rnatilmagan")) : '—')}
-${oldBotToken() ? row(bot?.legacy ? !bot.legacy.error : null, 'Eski bot', bot?.legacy ? esc(bot.legacy.error ? `Xato: ${bot.legacy.error}` : `@${bot.legacy.username} — "yangi botga ko'chdi" deb javob beradi`) : '—') : ''}
+${legacy.token ? row(bot?.legacy ? !bot.legacy.error : null, 'Eski bot', bot?.legacy ? esc(bot.legacy.error ? `Xato: ${bot.legacy.error}` : `@${bot.legacy.username} — "yangi botga ko'chdi" deb javob beradi`) : '—') : ''}
 ${row(bot ? !!bot.mainApp : null, 'Asosiy Mini App (BotFather)', bot?.mainApp ? 'Yoqilgan — mahsulot havolalari ilovani to‘g‘ridan-to‘g‘ri ochadi' : "Yoqilmagan: @BotFather → /mybots → bot → Bot Settings → Configure Mini App → Enable Mini App → manzilni yuboring")}
 ${row(!!out.db, "Ma'lumotlar bazasi", out.db ? `Ulangan · mahsulotlar: ${out.products ?? 0}` : esc(String(out.dbError || 'Ulanmagan (DATABASE_URL yo‘q)')))}
 ${row(!!out.blob, 'Rasmlar ombori', out.blob ? 'Vercel Blob ulangan' : 'Ulanmagan — rasmlar bazada saqlanadi')}

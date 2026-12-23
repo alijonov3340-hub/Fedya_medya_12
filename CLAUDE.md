@@ -70,8 +70,9 @@ premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
   buyruqlar, tavsif). Preview deploylarda bot ulanmaydi. Botning rasmi yo'q bo'lsa, bir marta do'kon belgisi qo'yiladi
   (`public/brand/bot-avatar-v1.jpg`, Playfair Display + Manrope, OFL; `setMyProfilePhoto`); egasining rasmiga tegilmaydi
   (`kv` → `bot.avatar`: `v1` | `own`).
-- Eski bot (`OLD_BOT_TOKEN` bo'lsa, `api/_lib/setup.ts` → `setupLegacyBot`): webhook o'sha `/api/bot` ga, lekin o'z maxfiy
-  kaliti bilan (`webhookSecret(oldBotToken())`); tavsifi "yangi botga ko'chdi", "Do'kon" tugmasi olib tashlanadi, buyruq
+- Eski bot (`OLD_BOT_TOKEN` yoki admin panel → Bot → "Eski bot", POST `bot.legacy` {token | remove} — `getMe` bilan
+  tekshiriladi, javobda token qaytmaydi; `api/_lib/setup.ts` → `legacyToken`, `setupLegacyBot`): webhook o'sha `/api/bot` ga,
+  lekin o'z maxfiy kaliti bilan (`webhookSecret(<eski token>)`); tavsifi "yangi botga ko'chdi", "Do'kon" tugmasi olib tashlanadi, buyruq
   faqat `/start`. Unga kelgan har xabarga `bot.ts` → `onLegacyUpdate` eski botdan javob beradi: havola tugmasi
   (`/start` parametri — `p_`, `o_`, `w_` — yangi botga o'tkaziladi), eski tugmalar faqat ogohlantiradi, to'lov rad etiladi.
 
@@ -85,7 +86,7 @@ premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
 | `ADMIN_IDS` | (ixtiyoriy) qo'shimcha adminlar ID lari; odatda admin panel orqali taklif havolasi bilan qo'shiladi |
 | `PAYMENT_PROVIDER_TOKEN` | (ixtiyoriy) Click/Payme tokeni; odatda admin panel → To'lov bo'limida kiritiladi |
 | `APP_URL` | (ixtiyoriy) ilova manzili; bo'lmasa production domeni ishlatiladi |
-| `OLD_BOT_TOKEN` | (ixtiyoriy, sensitive) eski bot @Aylankiyim_bot tokeni — u faqat "yangi botga ko'chdik" deb javob beradi |
+| `OLD_BOT_TOKEN` | (ixtiyoriy, sensitive) eski bot @Aylankiyim_bot tokeni — u faqat "yangi botga ko'chdik" deb javob beradi. Odatda Vercel'siz: admin panel → Bot → "Eski bot" (bazada `kv` → `legacy-bot`); Vercel'dagisi ustun |
 
 Hech qachon tokenlarni kodga yoki git'ga yozmang — repozitoriy ochiq (public).
 
