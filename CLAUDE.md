@@ -83,7 +83,7 @@ premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
 | `ADMIN_CHAT_ID` | asosiy admin Telegram ID si (bor, sensitive). Vergul bilan bir nechta ID yozish mumkin |
 | `DATABASE_URL` | Neon Postgres — Vercel Marketplace integratsiyasi o'zi qo'shgan (`alif-market-db`, fra1) |
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob — `alif-market-media` (fra1, public) ombori o'zi qo'shgan |
-| `ADMIN_IDS` | (ixtiyoriy) qo'shimcha adminlar ID lari; odatda admin panel orqali taklif havolasi bilan qo'shiladi |
+| `ADMIN_IDS` | qo'shimcha adminlar ID lari (bor, sensitive: egasining hozirgi Telegram hisobi — `ADMIN_CHAT_ID` dagi ID boshqa hisobniki chiqdi). Ular ham buyurtma xabarlarini oladi. Boshqa adminlar odatda admin panel orqali taklif havolasi bilan qo'shiladi |
 | `PAYMENT_PROVIDER_TOKEN` | (ixtiyoriy) Click/Payme tokeni; odatda admin panel → To'lov bo'limida kiritiladi |
 | `APP_URL` | (ixtiyoriy) ilova manzili; bo'lmasa production domeni ishlatiladi |
 | `OLD_BOT_TOKEN` | (ixtiyoriy, sensitive) eski bot @Aylankiyim_bot tokeni — u faqat "yangi botga ko'chdik" deb javob beradi. Odatda Vercel'siz: admin panel → Bot → "Eski bot" (bazada `kv` → `legacy-bot`); Vercel'dagisi ustun |
