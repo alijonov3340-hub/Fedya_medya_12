@@ -2,6 +2,14 @@ import crypto from 'node:crypto';
 import type { VercelRequest } from '@vercel/node';
 
 export const botToken = () => (process.env.BOT_TOKEN || '').trim();
+/**
+ * Eski bot tokeni (ixtiyoriy, OLD_BOT_TOKEN): do'kon yangi botga ko'chganda eski bot o'chirilmaydi —
+ * u faqat "yangi botga o'ting" deb javob beradi (bot.ts → onLegacyUpdate). Yangi token bilan bir xil bo'lsa — e'tiborsiz.
+ */
+export const oldBotToken = () => {
+  const t = (process.env.OLD_BOT_TOKEN || '').trim();
+  return t && t !== botToken() ? t : '';
+};
 const apiBase = () => (process.env.TELEGRAM_API || 'https://api.telegram.org').replace(/\/+$/, '');
 
 export interface TgUser {
@@ -20,14 +28,31 @@ export class TgError extends Error {
   }
 }
 
-export async function tg<T = any>(method: string, body: Record<string, unknown> = {}): Promise<T> {
-  const token = botToken();
+export function tg<T = any>(method: string, body: Record<string, unknown> = {}): Promise<T> {
+  return tgCall<T>(botToken(), method, body);
+}
+
+/** Eski bot nomidan (OLD_BOT_TOKEN) — faqat ko'chish xabarlari uchun. */
+export function tgOld<T = any>(method: string, body: Record<string, unknown> = {}): Promise<T> {
+  return tgCall<T>(oldBotToken(), method, body);
+}
+
+/** Fayl bilan (multipart/form-data): masalan setMyProfilePhoto. */
+export function tgUpload<T = any>(method: string, fields: Record<string, string>, files: Record<string, { data: Blob; name: string }>) {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
+  for (const [k, f] of Object.entries(files)) form.append(k, f.data, f.name);
+  return tgCall<T>(botToken(), method, form, 20000);
+}
+
+async function tgCall<T>(token: string, method: string, body: Record<string, unknown> | FormData, timeout = 9000): Promise<T> {
   if (!token) throw new TgError(method, 0, 'BOT_TOKEN is not set');
+  const form = body instanceof FormData;
   const res = await fetch(`${apiBase()}/bot${token}/${method}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(9000),
+    headers: form ? undefined : { 'Content-Type': 'application/json' },
+    body: form ? body : JSON.stringify(body),
+    signal: AbortSignal.timeout(timeout),
   });
   const json = (await res.json().catch(() => ({ ok: false, error_code: res.status, description: 'bad response' }))) as {
     ok: boolean;
@@ -67,8 +92,8 @@ export function validateInitData(initData: string, maxAgeSec = 24 * 3600): { use
 }
 
 /** Webhook uchun maxfiy kalit: tokendan hosil qilinadi, alohida sozlash shart emas. */
-export function webhookSecret(): string {
-  return crypto.createHash('sha256').update('webhook:' + botToken()).digest('hex').slice(0, 48);
+export function webhookSecret(token = botToken()): string {
+  return crypto.createHash('sha256').update('webhook:' + token).digest('hex').slice(0, 48);
 }
 
 /** ADMIN_CHAT_ID (va ixtiyoriy ADMIN_IDS) — vergul bilan bir nechta ID yozish mumkin. */

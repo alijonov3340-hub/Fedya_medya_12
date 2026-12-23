@@ -4,6 +4,7 @@
  *  - admin xabaridagi holat tugmalari (callback_query)
  *  - mijoz xabaridagi "Buyurtmani oldim / Olmadim" tugmalari (r:<id>:y|n)
  *  - onlayn to'lov: pre_checkout_query va successful_payment
+ *  - eski bot (OLD_BOT_TOKEN, o'z maxfiy kaliti bilan): har qanday xabarga "yangi botga ko'chdik" + havola (onLegacyUpdate)
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { NEXT_STATUS, pick, STATUS_TEXT } from '../shared/shop.js';
@@ -15,7 +16,7 @@ import { afterNewOrder, afterReceipt, afterStatus, confirmReceipt, reportNotRece
 import { absImage } from './_lib/pay.js';
 import { body, HttpError } from './_lib/http.js';
 import { adminKeyboard, adminTargets, customerKeyboard, notifyCustomer, refreshAdminMessages, SHORT, showReceiptResult } from './_lib/notify.js';
-import { appUrl, botToken, envAdminChats, esc, isHttps, tg, webhookSecret } from './_lib/tg.js';
+import { appUrl, botToken, envAdminChats, esc, isHttps, oldBotToken, tg, tgOld, webhookSecret } from './_lib/tg.js';
 
 type OrderX = Order & { adminMsgs?: { chat: string; id: number }[] };
 type Msg = {
@@ -374,9 +375,67 @@ async function onPaid(msg: Msg, req: VercelRequest) {
   await afterNewOrder(d, u, appUrl(req), 'paid');
 }
 
+/* ---------------- eski bot: "yangi botga ko'chdik" ---------------- */
+
+const MOVED = {
+  text: {
+    uz: (nu: string) => `🔔 Do'konimiz yangi botga ko'chdi: @${nu}\n\nBuyurtma berish, buyurtmalaringiz va xabarlar endi o'sha botda. Quyidagi tugmani bosing va <b>Start</b> ni bosing.`,
+    ru: (nu: string) => `🔔 Наш магазин переехал в новый бот: @${nu}\n\nЗаказы, история и уведомления теперь там. Нажмите кнопку ниже, затем <b>Старт</b>.`,
+    en: (nu: string) => `🔔 Our store has moved to a new bot: @${nu}\n\nOrders, history and notifications are there now. Tap the button below, then <b>Start</b>.`,
+  },
+  btn: { uz: '🛍 Yangi botni ochish', ru: '🛍 Открыть новый бот', en: '🛍 Open the new bot' },
+  alert: { uz: "Do'kon yangi botga ko'chdi", ru: 'Магазин переехал в новый бот', en: 'The store has moved to a new bot' },
+  pay: {
+    uz: "Bu bot endi ishlamaydi — to'lov olinmadi. Yangi botdan buyurtma bering: @",
+    ru: 'Этот бот больше не работает — оплата не списана. Оформите заказ в новом боте: @',
+    en: 'This bot is no longer used — you were not charged. Please order in the new bot: @',
+  },
+};
+
+async function newBotUsername(): Promise<string> {
+  const d = await getDb();
+  const st = d ? await kvGet<{ username?: string } | null>(d, 'bot', null) : null;
+  if (st?.username) return st.username;
+  return (await tg<{ username: string }>('getMe')).username;
+}
+
+async function onLegacyUpdate(update: any) {
+  const nu = await newBotUsername();
+  if (update.pre_checkout_query) {
+    const pq = update.pre_checkout_query;
+    await tgOld('answerPreCheckoutQuery', { pre_checkout_query_id: pq.id, ok: false, error_message: MOVED.pay[langOf(pq.from?.language_code)] + nu });
+    return;
+  }
+  const cq = update.callback_query;
+  const msg: Msg | undefined = update.message || cq?.message;
+  const from = cq?.from || update.message?.from;
+  const lang = langOf(from?.language_code);
+  if (cq) await tgOld('answerCallbackQuery', { callback_query_id: cq.id, text: `${MOVED.alert[lang]}: @${nu}`, show_alert: true }).catch(() => {});
+  if (!msg || msg.chat?.type !== 'private') return;
+  // eski havola parametri (p_…, o_…, w_…) yangi botga o'tkaziladi
+  const param = /^\/start(?:@\w+)?\s+([A-Za-z0-9_-]{1,64})$/.exec(update.message?.text?.trim() || '')?.[1];
+  const link = `https://t.me/${nu}${param ? `?start=${param}` : ''}`;
+  await tgOld('sendMessage', {
+    chat_id: msg.chat.id,
+    text: MOVED.text[lang](nu),
+    parse_mode: 'HTML',
+    link_preview_options: { is_disabled: true },
+    reply_markup: { inline_keyboard: [[{ text: MOVED.btn[lang], url: link }]] },
+  });
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(200).send('ok');
-  if (!botToken() || req.headers['x-telegram-bot-api-secret-token'] !== webhookSecret()) {
+  const secret = req.headers['x-telegram-bot-api-secret-token'];
+  if (oldBotToken() && secret === webhookSecret(oldBotToken())) {
+    try {
+      await onLegacyUpdate(body(req));
+    } catch (e) {
+      console.error('legacy bot update failed', e);
+    }
+    return res.status(200).send('ok');
+  }
+  if (!botToken() || secret !== webhookSecret()) {
     return res.status(401).send('unauthorized');
   }
   let update: any = {};

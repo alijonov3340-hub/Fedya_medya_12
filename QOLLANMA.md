@@ -4,7 +4,8 @@ Dasturlash bilish shart emas. Hamma ishlar Telegram va brauzer orqali qilinadi.
 
 **Ilovangiz manzili (sayt ham shu):** https://alif-market-rho.vercel.app
 **Botingiz:** [@AlifMarketUz_bot](https://t.me/AlifMarketUz_bot)
-(Eski bot @Aylankiyim_bot endi ishlatilmaydi — uni o'chirmang, tavsifida yangi botga yo'llanma turadi.)
+(Eski bot @Aylankiyim_bot endi ishlatilmaydi — uni **o'chirmang**. Unga kim yozsa, u o'zi "do'kon yangi botga ko'chdi"
+deb javob beradi va yangi botga havola yuboradi. Buning uchun Vercel'da `OLD_BOT_TOKEN` — eski botning tokeni turadi.)
 
 Do'kon ikki joyda ishlaydi: **Telegram'da** (bot orqali) va **oddiy sayt** sifatida — Google, Chrome yoki
 istalgan brauzerda (pastda: «Saytdan buyurtma»). Ikkala joydan kelgan buyurtma ham sizga botga keladi.

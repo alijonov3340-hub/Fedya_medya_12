@@ -6,13 +6,15 @@ import crypto from 'node:crypto';
 import type { VercelRequest } from '@vercel/node';
 import { type Db, getDb, kvGet, kvSet } from './db.js';
 import { type BotState, loadSettings } from './data.js';
-import { appUrl, botToken, tg, webhookSecret } from './tg.js';
+import { appUrl, botToken, oldBotToken, tg, tgOld, tgUpload, webhookSecret } from './tg.js';
 import { pick } from '../../shared/shop.js';
 
-const SETUP_VERSION = 4;
+const SETUP_VERSION = 5;
+/** Botga qo'yiladigan do'kon rasmi (public/brand). Almashsa — nomini ham o'zgartiring (-v2). */
+const AVATAR = { tag: 'v1', path: '/brand/bot-avatar-v1.jpg' };
 let checkedThisInstance = false;
 
-const tokenTag = () => crypto.createHash('sha256').update(botToken()).digest('hex').slice(0, 10);
+const tokenTag = () => crypto.createHash('sha256').update(`${botToken()}|${oldBotToken()}`).digest('hex').slice(0, 10);
 
 export async function botInfo(d: Db | null): Promise<BotState | null> {
   return d ? kvGet<BotState | null>(d, 'bot', null) : null;
@@ -105,8 +107,12 @@ export async function setupBot(d: Db | null, url: string, force: boolean) {
       await tg('setMyDescription', { description: long.slice(0, 512), ...lc }).catch(() => {});
     }
     steps.push('Bot tavsifi (uz/ru/en)');
+    const avatar = await setAvatar(url, me.id, st.avatar, steps);
+    const legacy = oldBotToken() ? await setupLegacyBot(url, me.username, shop, steps) : undefined;
     const next: BotState = {
       ...st,
+      avatar,
+      legacy,
       setupVer: `${SETUP_VERSION}|${url}|${tokenTag()}`,
       at: Date.now(),
       meAt: Date.now(),
@@ -124,5 +130,78 @@ export async function setupBot(d: Db | null, url: string, force: boolean) {
     const error = (e as Error).message;
     if (d) await kvSet(d, 'bot', { ...st, tryAt: Date.now(), error });
     return { ok: false, steps, error, force };
+  }
+}
+
+/**
+ * Botga do'kon rasmini bir marta qo'yadi — faqat botning hali rasmi bo'lmasa (egasi @BotFather'da qo'ygan rasmga tegilmaydi).
+ * Rasm qo'yilgach (yoki egasiniki topilgach) boshqa urinilmaydi: egasi rasmni olib tashlasa, qaytadan qo'yilmaydi.
+ */
+async function setAvatar(url: string, botId: number, done: string | undefined, steps: string[]): Promise<string | undefined> {
+  if (done) return done;
+  try {
+    const photos = await tg<{ total_count?: number }>('getUserProfilePhotos', { user_id: botId, limit: 1 });
+    if (typeof photos?.total_count !== 'number') throw new Error("botning rasmlarini o'qib bo'lmadi");
+    if (photos.total_count > 0) {
+      steps.push('Bot rasmi: egasining rasmi bor — tegilmadi');
+      return 'own';
+    }
+    const file = await fetch(url + AVATAR.path, { signal: AbortSignal.timeout(8000) });
+    if (!file.ok) throw new Error(`rasm topilmadi (${file.status})`);
+    const data = new Blob([await file.arrayBuffer()], { type: 'image/jpeg' });
+    await tgUpload('setMyProfilePhoto', { photo: JSON.stringify({ type: 'static', photo: 'attach://avatar' }) }, { avatar: { data, name: 'avatar.jpg' } });
+    steps.push("Bot rasmi qo'yildi (do'kon belgisi)");
+    return AVATAR.tag;
+  } catch (e) {
+    steps.push(`Bot rasmi qo'yilmadi: ${(e as Error).message}`);
+    return undefined;
+  }
+}
+
+const LEGACY_TEXT = {
+  short: {
+    uz: (shop: string, nu: string) => `${shop} yangi botga ko'chdi: @${nu}`,
+    ru: (shop: string, nu: string) => `${shop} переехал в новый бот: @${nu}`,
+    en: (shop: string, nu: string) => `${shop} has moved to a new bot: @${nu}`,
+  },
+  long: {
+    uz: (shop: string, nu: string) =>
+      `🔔 ${shop} do'koni yangi botga ko'chdi!\n\nEndi do'kon, buyurtmalar va xabarlar shu botda: @${nu}\n\n«Start» ni bosing — yangi botga havola yuboraman.`,
+    ru: (shop: string, nu: string) =>
+      `🔔 Магазин ${shop} переехал в новый бот!\n\nМагазин, заказы и уведомления теперь здесь: @${nu}\n\nНажмите «Старт» — я пришлю ссылку на новый бот.`,
+    en: (shop: string, nu: string) =>
+      `🔔 ${shop} has moved to a new bot!\n\nThe store, orders and notifications are now here: @${nu}\n\nTap “Start” and I will send you the link.`,
+  },
+  cmd: { uz: "Yangi botga o'tish", ru: 'Перейти в новый бот', en: 'Go to the new bot' },
+};
+
+/**
+ * Eski bot (OLD_BOT_TOKEN): webhook shu ilovaga (o'z maxfiy kaliti bilan), tavsifi "yangi botga ko'chdi",
+ * "Do'kon" menyu tugmasi olib tashlanadi (eski botdan ochilgan ilova imzosi endi tekshiruvdan o'tmaydi),
+ * buyruqlar — faqat /start. Javoblarni bot.ts → onLegacyUpdate beradi.
+ */
+async function setupLegacyBot(url: string, newUsername: string, shop: string, steps: string[]): Promise<BotState['legacy']> {
+  try {
+    const old = await tgOld<{ id: number; username: string }>('getMe');
+    await tgOld('setWebhook', {
+      url: `${url}/api/bot`,
+      secret_token: webhookSecret(oldBotToken()),
+      allowed_updates: ['message', 'callback_query', 'pre_checkout_query'],
+      max_connections: 10,
+    });
+    await tgOld('setChatMenuButton', { menu_button: { type: 'commands' } });
+    for (const lang of ['', 'uz', 'ru', 'en'] as const) {
+      const l = lang || 'uz';
+      const lc = lang ? { language_code: lang } : {};
+      await tgOld('setMyCommands', { commands: [{ command: 'start', description: LEGACY_TEXT.cmd[l] }], ...lc });
+      await tgOld('setMyShortDescription', { short_description: LEGACY_TEXT.short[l](shop, newUsername).slice(0, 120), ...lc }).catch(() => {});
+      await tgOld('setMyDescription', { description: LEGACY_TEXT.long[l](shop, newUsername).slice(0, 512), ...lc }).catch(() => {});
+    }
+    steps.push(`Eski bot @${old.username}: "yangi botga ko'chdi" (@${newUsername}) xabari sozlandi`);
+    return { id: old.id, username: old.username, at: Date.now() };
+  } catch (e) {
+    const error = (e as Error).message;
+    steps.push(`Eski botni sozlab bo'lmadi: ${error}`);
+    return { at: Date.now(), error };
   }
 }

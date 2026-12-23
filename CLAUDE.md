@@ -67,7 +67,13 @@ premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
     `diag.ts` (rasm yuklash diagnostikasi: soni va oxirgi xatolar, `/api/setup` da ko'rinadi), `setup.ts` (botni avtomatik sozlash),
     `flow.ts` (holat o'zgargach: admin xabarlari va mijoz xabari; yetkazib beruvchi; mijoz tasdig'i).
 - Production'da bot har yangi deploydan keyingi birinchi so'rovda o'zi ulanadi (webhook, "Do'kon" menyu tugmasi,
-  buyruqlar, tavsif). Preview deploylarda bot ulanmaydi.
+  buyruqlar, tavsif). Preview deploylarda bot ulanmaydi. Botning rasmi yo'q bo'lsa, bir marta do'kon belgisi qo'yiladi
+  (`public/brand/bot-avatar-v1.jpg`, Playfair Display + Manrope, OFL; `setMyProfilePhoto`); egasining rasmiga tegilmaydi
+  (`kv` → `bot.avatar`: `v1` | `own`).
+- Eski bot (`OLD_BOT_TOKEN` bo'lsa, `api/_lib/setup.ts` → `setupLegacyBot`): webhook o'sha `/api/bot` ga, lekin o'z maxfiy
+  kaliti bilan (`webhookSecret(oldBotToken())`); tavsifi "yangi botga ko'chdi", "Do'kon" tugmasi olib tashlanadi, buyruq
+  faqat `/start`. Unga kelgan har xabarga `bot.ts` → `onLegacyUpdate` eski botdan javob beradi: havola tugmasi
+  (`/start` parametri — `p_`, `o_`, `w_` — yangi botga o'tkaziladi), eski tugmalar faqat ogohlantiradi, to'lov rad etiladi.
 
 ## Muhit o'zgaruvchilari (Vercel → Project → Settings → Environment Variables, Production)
 | Nomi | Qiymat |
@@ -79,6 +85,7 @@ premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
 | `ADMIN_IDS` | (ixtiyoriy) qo'shimcha adminlar ID lari; odatda admin panel orqali taklif havolasi bilan qo'shiladi |
 | `PAYMENT_PROVIDER_TOKEN` | (ixtiyoriy) Click/Payme tokeni; odatda admin panel → To'lov bo'limida kiritiladi |
 | `APP_URL` | (ixtiyoriy) ilova manzili; bo'lmasa production domeni ishlatiladi |
+| `OLD_BOT_TOKEN` | (ixtiyoriy, sensitive) eski bot @Aylankiyim_bot tokeni — u faqat "yangi botga ko'chdik" deb javob beradi |
 
 Hech qachon tokenlarni kodga yoki git'ga yozmang — repozitoriy ochiq (public).
 

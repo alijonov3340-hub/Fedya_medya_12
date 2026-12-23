@@ -24,6 +24,10 @@ export interface BotState {
   mainApp?: boolean;
   webhook?: string;
   error?: string;
+  /** botga do'kon rasmi qo'yilganmi: 'v1' — qo'yildi, 'own' — egasining rasmi bor edi, tegilmadi */
+  avatar?: string;
+  /** eski bot (OLD_BOT_TOKEN): ko'chish xabari sozlangani */
+  legacy?: { id?: number; username?: string; at?: number; error?: string };
 }
 
 export interface AdminEntry { id: number; name: string; username?: string; addedAt: string; by?: number }
