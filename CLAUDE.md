@@ -11,10 +11,10 @@ Universal onlayn do'kon (Telegram Mini App) — Uzum Market kabi bo'limlar darax
 premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
 - **Mijoz qismi:** bosh sahifa (bannerlar, kategoriyalar, yangi/xit/aksiya), katalog (bo'limlar ro'yxati → bo'lim →
   ichki bo'lim, chiplar, yo'l "Kiyim › Erkaklar kiyimi"), qidiruv (bo'lim nomi bo'yicha ham), filtr va saralash,
-  mahsulot sahifasi (rasmlar, rang/o'lcham, o'lchamlar jadvali, ulashish), sevimlilar, savat, promo-kod,
+  mahsulot sahifasi (rasmlar, rang/o'lcham, o'lchamlar jadvali, ulashish, baho va sharhlar), sevimlilar, savat, promo-kod,
   buyurtma formasi (Buxoro viloyati, Peshku tumani — kuryer; boshqa viloyatlar va Toshkent shahri — pochta), to'lov: naqd yoki onlayn (Telegram Payments → Click/Payme),
   "Mening buyurtmalarim" va buyurtma holati, yetkazib beruvchi ma'lumoti (qo'ng'iroq tugmasi bilan),
-  "Buyurtmani oldim / Olmadim" tasdig'i (ilovada va bot tugmalarida).
+  "Buyurtmani oldim / Olmadim" tasdig'i (ilovada va bot tugmalarida), yetkazilgan buyurtmadagi mahsulotlarga baho (1–5 ★) va sharh.
 - **Sayt (Telegram'siz):** o'sha ilova oddiy brauzerda ham ishlaydi — buyurtma faqat naqd. Mijoz brauzer kaliti bilan tanilgan
   (`X-Web-Key`, localStorage `am:wk`; bazada faqat xeshi `order.web`, `userId = 0`). Chek adminlarga botda ("🌐 sayt").
   Mijoz "Chekni Telegram'da olish" → `/start w_<id>_<kod>` (kod = HMAC(bot tokeni, buyurtma ID)) — buyurtma uning Telegram'iga
@@ -23,7 +23,8 @@ premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
   (`vercel.json` rewrites → `api/app?r=sitemap|robots`).
 - **Admin panel (ilova ichida):** statistika va 7 kunlik grafik, buyurtmalar (holat o'zgartirish → mijozga bot xabari,
   to'langanini belgilash, ichki izoh, yetkazib beruvchi — ism/telefon/izoh, "Muammoli" filtri va "Hal qilindi"),
-  mahsulotlar (rasm yuklash, narx/chegirma, o'lcham va rang — ixtiyoriy), bo'limlar daraxti, bannerlar, promo-kodlar,
+  mahsulotlar (rasm yuklash, narx/chegirma, o'lcham va rang — ixtiyoriy), bo'limlar daraxti, sharhlar (javob — mijozga botdan,
+  yashirish, o'chirish), bannerlar, promo-kodlar,
   do'kon sozlamalari va yetkazish narxlari, to'lov tokeni, adminlar (taklif havolasi), bot holati.
   Kirish: Profil → "Boshqaruv paneli", yoki botga `/admin`, yoki `?admin=1`. Faqat adminlarga ko'rinadi.
 - **Bot:** `/start` (salomlashish + "Do'konni ochish"), `/orders`, `/help`, `/admin`, `/id` (chat ID).
@@ -57,7 +58,8 @@ premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
     bo'yicha saralangan) turganlarga bir marta `PRODUCT_PHOTOS` qo'yiladi, belgi `kv` → `upgrade:product-colors-2`;
     8: bo'limlar daraxti — `SEED_CATEGORIES` dagi yangi bo'limlar bir marta qo'shiladi (bor id lar ustiga yozilmaydi),
     eski 7 ta kategoriya (`LEGACY_CATEGORIES`, o'zgartirmang) ota bo'limga ulanadi — faqat `parent` i bo'sh bo'lsa,
-    nomi faqat uz nomi eskicha qolgan bo'lsa yangilanadi; tartib, yashirish, mahsulotlar tegilmaydi; belgi `kv` → `upgrade:category-tree`),
+    nomi faqat uz nomi eskicha qolgan bo'lsa yangilanadi; tartib, yashirish, mahsulotlar tegilmaydi; belgi `kv` → `upgrade:category-tree`;
+    9: `reviews` jadvali — sharhlar),
     `tg.ts` (Bot API, webhook secret = sha256("webhook:"+BOT_TOKEN) ning birinchi 48 belgisi),
     `auth.ts` (Telegram foydalanuvchisi yoki saytdagi mijoz, IP xeshi, `w_` havola kodi), `pay.ts`,
     `notify.ts`, `media.ts` (rasmlar Vercel Blob'ga; Blob bo'lmasa yoki 15 s da javob bermasa — bazaga),
@@ -78,6 +80,17 @@ premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
 | `APP_URL` | (ixtiyoriy) ilova manzili; bo'lmasa production domeni ishlatiladi |
 
 Hech qachon tokenlarni kodga yoki git'ga yozmang — repozitoriy ochiq (public).
+
+## Baho va sharhlar
+`api/_lib/reviews.ts`, jadval `reviews` (id = `<buyurtma>:<mahsulot>`, `rating` 1–5, `hidden`, `data`: matn, `anon`, mijoz ismi/telefoni,
+o'lcham/rang, do'kon javobi). Sharhni faqat buyurtma egasi qoldiradi (Telegram yoki saytdagi brauzer kaliti), buyurtma "Yetkazildi"
+bo'lsa va "olmadim" muammosi ochiq bo'lmasa (`shared/shop.ts` → `reviewable`); qayta yuborilsa — o'sha sharh o'zgaradi
+(admin javobi va yashirilgani saqlanadi). Ochiq ro'yxatda ism "Aziz V." ko'rinishida (yoki "Xaridor"), telefon va buyurtma ID si yo'q.
+Katalogda har mahsulotga `rating {avg, count}` (yashirilganlarsiz) va `orders` (bekor qilinmagan buyurtmalar soni) qo'shiladi —
+bazada saqlanmaydi. API: `GET /api/app?r=reviews&id=…&offset=…` (CDN 30 s), `POST /api/app?r=review`, buyurtmalarda `reviews` va
+`canReview`; admin: `?a=reviews&f=all|unanswered|low|hidden`, POST `review.reply|review.hide|review.delete`, `stats.reviews`.
+Bot: mijoz "oldim" degach (yoki "Yetkazildi" xabarida, tasdiqlagan bo'lsa) "⭐ Baho qo'yish" tugmasi → `/?o=<id>&rate=1`;
+yangi sharh adminlarga keladi ("💬 Sharhlar" → `/?admin=1&ar=1`); admin javobi mijozga botdan boradi.
 
 ## Bo'limlar daraxti
 `Category.parent` (yuqori bo'lim — `null`), `icon` (`CAT_ICONS` dan), `image`. Mahsulot istalgan darajadagi bo'limga qo'yiladi;

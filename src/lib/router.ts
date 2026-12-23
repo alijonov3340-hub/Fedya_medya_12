@@ -11,9 +11,9 @@ export type Route =
   | { name: 'checkout' }
   | { name: 'success'; id: string; paid?: boolean; tg?: string }
   | { name: 'orders' }
-  | { name: 'order'; id: string }
+  | { name: 'order'; id: string; rate?: boolean }
   | { name: 'about' }
-  | { name: 'admin'; order?: string };
+  | { name: 'admin'; order?: string; reviews?: boolean };
 
 export type StackEntry = Route & { key: number };
 export interface CatalogPreset {

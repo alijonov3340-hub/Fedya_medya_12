@@ -46,6 +46,8 @@ export interface Stats {
   issueCount: number;
   series: { day: string; n: number; sum: number }[];
   top: { id: string; qty: number }[];
+  /** sharhlar: jami, javobsiz, o'rtacha baho, oxirgi 7 kunda */
+  reviews?: { total: number; unanswered: number; avg: number; week: number };
 }
 
 export type AdminOrder = Order;

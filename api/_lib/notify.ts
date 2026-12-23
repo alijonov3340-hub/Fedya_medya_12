@@ -1,8 +1,8 @@
 /**
  * Telegram xabarlari: adminga buyurtma (holat tugmalari bilan) va mijozga holat haqida xabar.
  */
-import { formatSum, pick, REGIONS, STATUS_EMOJI, STATUS_TEXT, variantText } from '../../shared/shop.js';
-import type { Lang, Order, OrderItem, OrderStatus } from '../../shared/types.js';
+import { formatSum, pick, REGIONS, reviewable, STATUS_EMOJI, STATUS_TEXT, variantText } from '../../shared/shop.js';
+import type { AdminReview, Lang, Order, OrderItem, OrderStatus } from '../../shared/types.js';
 import type { Db } from './db.js';
 import { dbAdmins, patchOrder } from './data.js';
 import { appUrl, envAdminChats, esc, isHttps, tg, TgError } from './tg.js';
@@ -199,10 +199,19 @@ export async function refreshAdminMessages(o: Order & { adminMsgs?: { chat: stri
 type CustomerEvent = 'new' | 'paid' | OrderStatus | 'courier' | 'linked';
 type Fn = (o: Order, extra: { phone: string }) => string;
 
-const L: Record<Lang, Record<'courier' | 'yes' | 'no' | 'got' | 'btn', string>> = {
-  uz: { courier: 'Yetkazib beruvchi', yes: '✅ Ha, oldim', no: '❌ Olmadim', got: '✅ Buyurtmani oldim', btn: "📦 Buyurtmani ko'rish" },
-  ru: { courier: 'Курьер', yes: '✅ Да, получил', no: '❌ Не получил', got: '✅ Я получил заказ', btn: '📦 Посмотреть заказ' },
-  en: { courier: 'Courier', yes: '✅ Yes, received', no: '❌ Not received', got: '✅ I received my order', btn: '📦 View order' },
+const L: Record<Lang, Record<'courier' | 'yes' | 'no' | 'got' | 'btn' | 'rate' | 'rateText' | 'product', string>> = {
+  uz: {
+    courier: 'Yetkazib beruvchi', yes: '✅ Ha, oldim', no: '❌ Olmadim', got: '✅ Buyurtmani oldim', btn: "📦 Buyurtmani ko'rish",
+    rate: "⭐ Baho qo'yish", rateText: "⭐ Mahsulotlarga baho qo'ying — fikringiz boshqa xaridorlarga yordam beradi.", product: "🛍 Mahsulotni ko'rish",
+  },
+  ru: {
+    courier: 'Курьер', yes: '✅ Да, получил', no: '❌ Не получил', got: '✅ Я получил заказ', btn: '📦 Посмотреть заказ',
+    rate: '⭐ Оценить товары', rateText: '⭐ Оцените товары — ваш отзыв поможет другим покупателям.', product: '🛍 Открыть товар',
+  },
+  en: {
+    courier: 'Courier', yes: '✅ Yes, received', no: '❌ Not received', got: '✅ I received my order', btn: '📦 View order',
+    rate: '⭐ Rate your items', rateText: '⭐ Rate your items — your review helps other shoppers.', product: '🛍 View product',
+  },
 };
 
 /** Yetkazib beruvchi haqida qatorlar (bo'sh satrdan boshlanadi) */
@@ -231,11 +240,11 @@ const T: Record<Lang, Record<CustomerEvent | 'receivedDone' | 'issueDone', Fn>> 
       `🚚 Buyurtmangiz <b>#${o.id}</b> yo'lga chiqdi!${courierBlock(o, 'uz')}\n\nBuyurtmani olganingizda pastdagi tugma orqali tasdiqlang.`,
     delivered: (o) =>
       o.received
-        ? `📦 Buyurtmangiz <b>#${o.id}</b> yetkazildi. Xaridingiz uchun rahmat! 🙌`
+        ? `📦 Buyurtmangiz <b>#${o.id}</b> yetkazildi. Xaridingiz uchun rahmat! 🙌\n\n${L.uz.rateText}`
         : `📦 Buyurtmangiz <b>#${o.id}</b> yetkazildi.\n\nBuyurtmani oldingizmi? Iltimos, tasdiqlang 👇`,
     cancelled: (o, x) => `❌ Buyurtmangiz <b>#${o.id}</b> bekor qilindi.${x.phone ? `\nSavollar bo'lsa: ${esc(x.phone)}` : ''}`,
     courier: (o) => `🛵 Buyurtmangiz <b>#${o.id}</b> — yetkazib beruvchi ma'lumotlari:${courierBlock(o, 'uz')}`,
-    receivedDone: (o) => `✅ Buyurtma <b>#${o.id}</b> qabul qilinganini tasdiqladingiz. Xaridingiz uchun rahmat! 🙌`,
+    receivedDone: (o) => `✅ Buyurtma <b>#${o.id}</b> qabul qilinganini tasdiqladingiz. Xaridingiz uchun rahmat! 🙌\n\n${L.uz.rateText}`,
     issueDone: (o, x) =>
       `⚠️ Buyurtma <b>#${o.id}</b>ni olmaganingiz haqida xabar berdingiz. Operatorimiz tez orada siz bilan bog'lanadi.` +
       `${x.phone ? `\n📞 ${esc(x.phone)}` : ''}\n\nBuyurtmani olsangiz, pastdagi tugmani bosing.`,
@@ -250,11 +259,11 @@ const T: Record<Lang, Record<CustomerEvent | 'receivedDone' | 'issueDone', Fn>> 
     shipping: (o) => `🚚 Ваш заказ <b>#${o.id}</b> в пути!${courierBlock(o, 'ru')}\n\nКогда получите заказ, подтвердите это кнопкой ниже.`,
     delivered: (o) =>
       o.received
-        ? `📦 Ваш заказ <b>#${o.id}</b> доставлен. Спасибо за покупку! 🙌`
+        ? `📦 Ваш заказ <b>#${o.id}</b> доставлен. Спасибо за покупку! 🙌\n\n${L.ru.rateText}`
         : `📦 Ваш заказ <b>#${o.id}</b> доставлен.\n\nВы получили заказ? Пожалуйста, подтвердите 👇`,
     cancelled: (o, x) => `❌ Ваш заказ <b>#${o.id}</b> отменён.${x.phone ? `\nЕсли есть вопросы: ${esc(x.phone)}` : ''}`,
     courier: (o) => `🛵 Ваш заказ <b>#${o.id}</b> — данные курьера:${courierBlock(o, 'ru')}`,
-    receivedDone: (o) => `✅ Вы подтвердили получение заказа <b>#${o.id}</b>. Спасибо за покупку! 🙌`,
+    receivedDone: (o) => `✅ Вы подтвердили получение заказа <b>#${o.id}</b>. Спасибо за покупку! 🙌\n\n${L.ru.rateText}`,
     issueDone: (o, x) =>
       `⚠️ Вы сообщили, что не получили заказ <b>#${o.id}</b>. Наш оператор скоро свяжется с вами.` +
       `${x.phone ? `\n📞 ${esc(x.phone)}` : ''}\n\nЕсли получите заказ — нажмите кнопку ниже.`,
@@ -269,11 +278,11 @@ const T: Record<Lang, Record<CustomerEvent | 'receivedDone' | 'issueDone', Fn>> 
     shipping: (o) => `🚚 Your order <b>#${o.id}</b> is on its way!${courierBlock(o, 'en')}\n\nOnce you receive it, please confirm with the button below.`,
     delivered: (o) =>
       o.received
-        ? `📦 Your order <b>#${o.id}</b> was delivered. Thank you for shopping with us! 🙌`
+        ? `📦 Your order <b>#${o.id}</b> was delivered. Thank you for shopping with us! 🙌\n\n${L.en.rateText}`
         : `📦 Your order <b>#${o.id}</b> was delivered.\n\nDid you receive it? Please confirm 👇`,
     cancelled: (o, x) => `❌ Your order <b>#${o.id}</b> was cancelled.${x.phone ? `\nQuestions? ${esc(x.phone)}` : ''}`,
     courier: (o) => `🛵 Your order <b>#${o.id}</b> — courier details:${courierBlock(o, 'en')}`,
-    receivedDone: (o) => `✅ You confirmed receiving order <b>#${o.id}</b>. Thank you for shopping with us! 🙌`,
+    receivedDone: (o) => `✅ You confirmed receiving order <b>#${o.id}</b>. Thank you for shopping with us! 🙌\n\n${L.en.rateText}`,
     issueDone: (o, x) =>
       `⚠️ You reported that order <b>#${o.id}</b> was not received. Our operator will contact you shortly.` +
       `${x.phone ? `\n📞 ${esc(x.phone)}` : ''}\n\nIf you receive it, tap the button below.`,
@@ -355,8 +364,42 @@ export function customerKeyboard(o: Order, url: string): Kb {
           ],
     );
   }
-  if (url.startsWith('https://')) rows.push([{ text: L[lang].btn, web_app: { url: `${url}/?o=${o.id}` } }]);
+  if (url.startsWith('https://')) {
+    if (o.received && reviewable(o)) rows.push([{ text: L[lang].rate, web_app: { url: `${url}/?o=${o.id}&rate=1` } }]);
+    rows.push([{ text: L[lang].btn, web_app: { url: `${url}/?o=${o.id}` } }]);
+  }
   return rows;
+}
+
+/* ---------------- sharhlar ---------------- */
+
+/** Adminlarga: yangi sharh (past baho — alohida belgi bilan) */
+export async function notifyNewReview(d: Db, r: AdminReview, productName: string, url: string) {
+  const st = '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating);
+  const text =
+    `${r.rating <= 2 ? '⚠️' : '⭐'} <b>Yangi sharh</b> — ${st} (${r.rating}/5)\n` +
+    `🛍 <b>${esc(productName)}</b>\n` +
+    (r.text ? `\n«${esc(r.text.length > 600 ? r.text.slice(0, 600) + '…' : r.text)}»\n` : '') +
+    `\n👤 ${esc(r.customer.name)}${r.anon ? ' (ismsiz)' : ''} · #${esc(r.orderId)}` +
+    (r.rating <= 3 ? `\n\nPanelda javob yozishingiz yoki sharhni yashirishingiz mumkin.` : '');
+  const kb: Kb = isHttps(url) ? [[{ text: '💬 Sharhlar', web_app: { url: `${url}/?admin=1&ar=1` } }]] : [];
+  await notifyAdmins(d, text, kb);
+}
+
+/** Mijozga: do'kon sharhiga javob berdi */
+export async function notifyReviewReply(o: Order, r: AdminReview, productName: string, url: string) {
+  if (!o.userId || !r.reply) return;
+  const lang = langOf(o);
+  const head = { uz: "💬 Do'kon sharhingizga javob berdi", ru: '💬 Магазин ответил на ваш отзыв', en: '💬 The shop replied to your review' }[lang];
+  const text = `${head}\n\n🛍 <b>${esc(productName)}</b>\n${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}\n\n${esc(r.reply.text)}`;
+  const kb: Kb = url.startsWith('https://') ? [[{ text: L[lang].product, web_app: { url: `${url}/?p=${encodeURIComponent(r.productId)}` } }]] : [];
+  await tg('sendMessage', {
+    chat_id: o.userId,
+    text,
+    parse_mode: 'HTML',
+    link_preview_options: { is_disabled: true },
+    ...(kb.length ? { reply_markup: { inline_keyboard: kb } } : {}),
+  }).catch((e) => console.warn('review reply notify failed', r.id, (e as Error).message));
 }
 
 export async function notifyCustomer(o: Order, event: CustomerEvent, url: string, phone: string) {

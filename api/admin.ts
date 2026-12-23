@@ -1,6 +1,6 @@
 /**
  * Admin panel API. Faqat adminlar (ADMIN_CHAT_ID yoki taklif havolasi orqali qo'shilganlar) uchun.
- *   GET  /api/admin?a=stats | orders | order | catalog | admins
+ *   GET  /api/admin?a=stats | orders | order | catalog | admins | reviews
  *   POST /api/admin  { a: 'order.status' | 'order.paid' | 'order.note' | 'product.save' | ... }
  */
 import crypto from 'node:crypto';
@@ -12,14 +12,15 @@ import { requireAdmin } from './_lib/auth.js';
 import { cleanBanner, cleanCategory, cleanCourier, cleanProduct, cleanPromo, cleanSettings } from './_lib/clean.js';
 import { type Db, kvDel, kvSet, requireDb } from './_lib/db.js';
 import {
-  type AdminEntry, bumpCatalog, dbAdmins, deleteItem, getOrder, getProduct, listOrders, loadItems, loadSettings,
+  type AdminEntry, bumpCatalog, dbAdmins, deleteItem, getOrder, getProduct, invalidateCatalogCache, listOrders, loadItems, loadSettings,
   type OrderFilter, patchOrder, paymentToken, saveItem, setOrderPaid, setOrderStatus, stats,
 } from './_lib/data.js';
 import { body, bool, handle, HttpError, noStore, q, str, text } from './_lib/http.js';
 import { errMessage, noteUploadIssue, noteUploadOk } from './_lib/diag.js';
 import { afterStatus, forgetCourier, recentCouriers, rememberCourier, resolveIssue, saveCourier } from './_lib/flow.js';
 import { blobEnabled, decodeImage, storeImage } from './_lib/media.js';
-import { refreshAdminMessages } from './_lib/notify.js';
+import { notifyReviewReply, refreshAdminMessages } from './_lib/notify.js';
+import { deleteReview, getReview, hideReview, listReviews, replyReview, reviewCounts, type ReviewFilter } from './_lib/reviews.js';
 import { testPaymentToken } from './_lib/pay.js';
 import { botInfo, setupBot } from './_lib/setup.js';
 import { appUrl, envAdminUsers, tg } from './_lib/tg.js';
@@ -41,7 +42,10 @@ async function nextSort(d: Db, kind: string) {
 
 const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: number }) => Promise<unknown>> = {
   /* ---------- statistika va buyurtmalar ---------- */
-  stats: async (_req, d) => ({ ok: true, ...(await stats(d)) }),
+  stats: async (_req, d) => {
+    const [s, reviews] = await Promise.all([stats(d), reviewCounts(d)]);
+    return { ok: true, ...s, reviews };
+  },
 
   orders: async (req, d) => {
     const filter = (['all', 'new', 'active', 'delivered', 'cancelled', 'unpaid', 'issues'].includes(q(req, 'f')) ? q(req, 'f') : 'all') as OrderFilter;
@@ -105,6 +109,50 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
     const o = await getOrder(d, str(b.id, 20));
     if (!o) throw new HttpError(404, 'not_found');
     return { ok: true, order: await resolveIssue(d, o, me.id) };
+  },
+
+  /* ---------- sharhlar ---------- */
+  reviews: async (req, d) => {
+    const f = q(req, 'f');
+    const filter = (['all', 'unanswered', 'low', 'hidden'].includes(f) ? f : 'all') as ReviewFilter;
+    const [reviews, counts] = await Promise.all([
+      listReviews(d, { filter, product: str(q(req, 'product'), 60) || undefined, before: q(req, 'before') || undefined, limit: 30 }),
+      reviewCounts(d),
+    ]);
+    return { ok: true, reviews, counts };
+  },
+
+  /** Do'kon javobi (bo'sh — olib tashlaydi). Yangi javob mijozga botdan boradi. */
+  'review.reply': async (req, d, b) => {
+    const before = await getReview(d, str(b.id, 90));
+    if (!before) throw new HttpError(404, 'not_found');
+    const reply = text(b.text, 1000);
+    const r = await replyReview(d, before.id, reply);
+    if (!r) throw new HttpError(404, 'not_found');
+    invalidateCatalogCache();
+    if (reply && reply !== before.reply?.text && !r.hidden) {
+      const url = appUrl(req);
+      waitUntil(
+        (async () => {
+          const [o, p] = await Promise.all([getOrder(d, r.orderId), getProduct(d, r.productId)]);
+          if (o) await notifyReviewReply(o, r, (p?.name || o.items.find((i) => i.id === r.productId)?.name)?.[o.lang] || p?.name.uz || r.productId, url);
+        })().catch((e) => console.error('reply notify', e)),
+      );
+    }
+    return { ok: true, review: r };
+  },
+
+  'review.hide': async (_req, d, b) => {
+    const r = await hideReview(d, str(b.id, 90), bool(b.hidden, true));
+    if (!r) throw new HttpError(404, 'not_found');
+    invalidateCatalogCache();
+    return { ok: true, review: r };
+  },
+
+  'review.delete': async (_req, d, b) => {
+    if (!(await deleteReview(d, str(b.id, 90)))) throw new HttpError(404, 'not_found');
+    invalidateCatalogCache();
+    return { ok: true };
   },
 
   /* ---------- katalog ---------- */

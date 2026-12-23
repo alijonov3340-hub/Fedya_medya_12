@@ -88,7 +88,18 @@ Admin panel ilovaning ichida. Uni faqat adminlar ko'radi (siz — asosiy adminsi
    - *O'chirish:* faqat ichida mahsulot va ichki bo'lim qolmagan bo'limni o'chirish mumkin (avval ularni boshqa joyga ko'chiring).
    - *O'lcham va rang ixtiyoriy:* telefon, idish, kitob kabi tovarlarda o'lcham va rangni bo'sh qoldiring — mijoz
      "Savatga qo'shish" ni darhol bosadi.
-5. **Promo-kodlar** — masalan `QISH20` → 20% chegirma. Mijoz kodni savatda kiritadi.
+5. **Sharhlar** — mijozlar mahsulotlarga qo'ygan baholar (1–5 ★) va fikrlari.
+   - *Kim yozadi:* faqat buyurtmasi yetkazilgan mijoz. Mijoz "Buyurtmani oldim" ni bosgach, bot undan **"⭐ Baho qo'yish"** ni
+     so'raydi. Saytdan buyurtma bergan mijoz esa "Buyurtmalarim" ichida baho qo'yadi.
+   - *Qayerda ko'rinadi:* mahsulot kartochkasida (★ 4,8 · 12 sharh) va mahsulot sahifasining pastida ("Sharhlar").
+     Mijozning familiyasi qisqartiriladi (Aziz V.), telefoni hech qachon ko'rinmaydi. Mijoz xohlasa, ismini yashiradi ("Xaridor").
+   - *Yangi sharh* kelganda bot sizga xabar yuboradi. Past baho (1–2 ★) ⚠️ belgisi bilan keladi.
+   - *Javob yozish:* Admin panel → **Sharhlar** → **"Javob yozish"** → **Saqlash**. Javob sharh ostida "Do'kon javobi" bo'lib
+     chiqadi va mijozga botdan ham boradi. Yomon baholarga xushmuomala javob yozish — boshqa xaridorlarga ishonch beradi.
+   - *Yashirish:* haqoratli yoki reklama sharhni **"Yashirish"** bilan yoping — u mijozlarga ko'rinmaydi va bahoga kirmaydi.
+     Kerak bo'lsa **"Ko'rsatish"** bilan qaytarasiz. 🗑 — butunlay o'chirish.
+   - Bosh sahifadagi **Sharhlar** plitkasida qizil raqam — javob yozilmagan sharhlar soni.
+6. **Promo-kodlar** — masalan `QISH20` → 20% chegirma. Mijoz kodni savatda kiritadi.
    Muddat, eng kam summa va necha marta ishlatilishini belgilash mumkin.
 
 ---

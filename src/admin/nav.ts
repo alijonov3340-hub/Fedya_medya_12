@@ -9,6 +9,7 @@ export type AdminPage =
   | { name: 'products' }
   | { name: 'product'; id?: string }
   | { name: 'categories' }
+  | { name: 'reviews'; product?: string }
   | { name: 'banners' }
   | { name: 'banner'; id?: string }
   | { name: 'promos' }

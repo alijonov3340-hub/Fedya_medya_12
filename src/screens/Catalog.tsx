@@ -176,6 +176,7 @@ export function Catalog() {
     { value: 'cheap', label: t.sort_cheap },
     { value: 'expensive', label: t.sort_expensive },
     { value: 'discount', label: t.sort_discount },
+    ...(catalog?.products.some((p) => p.rating?.count) ? [{ value: 'rating' as SortKey, label: t.sort_rating }] : []),
   ];
   const colName = (c: Collection | null) => (c === 'new' ? t.col_new : c === 'sale' ? t.col_sale : c === 'hit' ? t.col_hit : '');
   const title = node ? pick(node.name, lang) : col ? colName(col) : view.all ? t.all_products : '';

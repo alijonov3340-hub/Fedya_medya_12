@@ -44,7 +44,7 @@ function create(): Db | null {
   };
 }
 
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 
 const DDL = [
   `create table if not exists kv (
@@ -92,6 +92,20 @@ const DDL = [
   // 8: bo'limlar daraxti (Uzum kabi) — bir marta: yangi bo'limlar qo'shiladi, eski 7 ta kategoriya daraxtga joylanadi
   categoryTreeSql(),
   `create index if not exists items_kind_sort_idx on items (kind, sort, id)`,
+  // 9: mijozlar sharhlari va bahosi — bitta buyurtmadagi bitta mahsulotga bitta sharh (id = "<buyurtma>:<mahsulot>")
+  `create table if not exists reviews (
+     id text primary key,
+     product_id text not null,
+     order_id text not null,
+     user_id bigint not null default 0,
+     rating smallint not null check (rating between 1 and 5),
+     hidden boolean not null default false,
+     data jsonb not null,
+     created_at timestamptz not null default now(),
+     updated_at timestamptz not null default now())`,
+  `create index if not exists reviews_product_idx on reviews (product_id, created_at desc)`,
+  `create index if not exists reviews_order_idx on reviews (order_id)`,
+  `create index if not exists reviews_created_idx on reviews (created_at desc)`,
 ];
 
 /**

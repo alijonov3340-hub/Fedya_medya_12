@@ -8,6 +8,7 @@ import type {
   Banner, CatalogPayload, Category, Order, OrderHistory, OrderStatus, PrivateSettings, Product, Promo, PublicSettings,
 } from '../../shared/types.js';
 import { type Db, getDb, kvGet, kvSet } from './db.js';
+import { catalogStats } from './reviews.js';
 import { envAdminUsers } from './tg.js';
 
 export type StoredSettings = typeof DEFAULT_SETTINGS;
@@ -105,11 +106,17 @@ export async function publicCatalog(force = false): Promise<CatalogPayload> {
     const rows = await d.query<{ kind: string; data: any }>(
       `select kind, data from items where kind in ('product', 'category', 'banner') order by sort, id`,
     );
-    const s = await loadSettings(d);
+    const [s, st] = await Promise.all([loadSettings(d), catalogStats(d)]);
     const vis = visibleCatalog(
       rows.filter((r) => r.kind === 'category').map((r) => r.data as Category),
       rows.filter((r) => r.kind === 'product').map((r) => r.data as Product),
     );
+    // mijozlar bahosi va buyurtmalar soni (bazada saqlanmaydi — har safar hisoblanadi)
+    vis.products = vis.products.map((p) => {
+      const rating = st.rating.get(p.id);
+      const orders = st.orders.get(p.id);
+      return rating || orders ? { ...p, ...(rating ? { rating } : {}), ...(orders ? { orders } : {}) } : p;
+    });
     data = {
       v: s.v,
       ...vis,

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatSum, pick, REGIONS, STATUS_TEXT, variantText } from '../../shared/shop';
-import { type Order, ORDER_FLOW, type OrderStatus } from '../../shared/types';
+import { type MyReview, type Order, ORDER_FLOW, type OrderItem, type OrderStatus } from '../../shared/types';
 import { Icon } from '../components/Icons';
 import { LineThumb } from '../components/Media';
+import { ReviewSheet, StarInput, Stars } from '../components/Reviews';
 import { Screen } from '../components/Screen';
 import { TgReceiptCard } from '../components/TgReceipt';
 import { Button, Empty, Skeleton, Spinner, TopBar } from '../components/ui';
@@ -52,6 +53,7 @@ export function Orders() {
         <div className="pad stack">
           {orders.map((o) => {
             const n = o.items.reduce((s, i) => s + i.qty, 0);
+            const toRate = o.canReview && o.items.some((i) => !o.reviews?.[i.id]);
             return (
               <button
                 key={o.id}
@@ -74,7 +76,14 @@ export function Orders() {
                   {o.items.length > 4 && <span className="thumb thumb--more">+{o.items.length - 4}</span>}
                 </span>
                 <span className="order-bottom">
-                  <span>{t.items_n(n)}</span>
+                  {toRate ? (
+                    <span className="order-rate">
+                      <Icon name="star" size={13} />
+                      {t.rate_nudge}
+                    </span>
+                  ) : (
+                    <span>{t.items_n(n)}</span>
+                  )}
                   <b>{formatSum(o.total, lang)}</b>
                 </span>
               </button>
@@ -110,7 +119,7 @@ function Timeline({ o }: { o: Order }) {
   );
 }
 
-export function OrderDetail({ id }: { id: string }) {
+export function OrderDetail({ id, rate }: { id: string; rate?: boolean }) {
   const t = useT();
   const lang = useStore((s) => s.lang);
   const settings = useStore((s) => s.catalog?.settings);
@@ -119,6 +128,8 @@ export function OrderDetail({ id }: { id: string }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
   const [checking, setChecking] = useState(false);
+  const [rating, setRating] = useState<{ item: OrderItem; initial?: number } | null>(null);
+  const autoRate = useRef(!!rate);
   const alive = useRef(true);
 
   const load = useCallback(async () => {
@@ -187,6 +198,28 @@ export function OrderDetail({ id }: { id: string }) {
     } finally {
       setBusy('');
     }
+  };
+
+  /** Bitta mahsulotni bir marta baholash (bir xil mahsulot turli o'lchamda bo'lsa ham) */
+  const rateItems = o ? o.items.filter((i, k) => o.items.findIndex((x) => x.id === i.id) === k) : [];
+  const unrated = o?.canReview ? rateItems.filter((i) => !o.reviews?.[i.id]) : [];
+
+  // botdagi "Baho qo'yish" tugmasidan: birinchi baholanmagan mahsulot oynasi o'zi ochiladi
+  useEffect(() => {
+    if (!autoRate.current || !o) return;
+    autoRate.current = false;
+    if (unrated.length) setRating({ item: unrated[0] });
+  }, [o]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onReviewSaved = (productId: string, r: MyReview) => {
+    if (!o) return;
+    const next = { ...o, reviews: { ...o.reviews, [productId]: r } };
+    setO(next);
+    if (ordersCache) ordersCache = ordersCache.map((x) => (x.id === next.id ? next : x));
+    setRating(null);
+    // keyingi baholanmagan mahsulot — oyna yopilgach o'zi ochiladi
+    const left = rateItems.filter((i) => i.id !== productId && !next.reviews[i.id]);
+    if (left.length) setTimeout(() => alive.current && setRating({ item: left[0] }), 420);
   };
 
   const reorder = () => {
@@ -339,19 +372,56 @@ export function OrderDetail({ id }: { id: string }) {
         <h3 className="card-title">
           {t.goods} <span className="muted">· {t.items_n(n)}</span>
         </h3>
+        {unrated.length > 0 && (
+          <div className="rate-hint">
+            <Icon name="star" size={20} />
+            <span>
+              <b>{t.rate_items}</b>
+              {t.rate_items_hint}
+            </span>
+          </div>
+        )}
         <div className="mini-lines">
-          {o.items.map((i, k) => (
-            <button key={k} type="button" className="mini-line" onClick={() => navigate.push({ name: 'product', id: i.id, color: i.color })}>
-              <LineThumb image={i.image} art={i.art} hex={i.colorHex} />
-              <span className="mini-main">
-                <b>{pick(i.name, lang)}</b>
-                <small>
-                  {[variantText(i.colorName, i.size, lang), `${i.qty} ${t.qty_short}`].filter(Boolean).join(' · ')}
-                </small>
-              </span>
-              <span className="mini-sum">{formatSum(i.price * i.qty, lang)}</span>
-            </button>
-          ))}
+          {o.items.map((i, k) => {
+            const mine = o.reviews?.[i.id];
+            const first = o.items.findIndex((x) => x.id === i.id) === k;
+            return (
+              <div key={k}>
+                <button type="button" className="mini-line" onClick={() => navigate.push({ name: 'product', id: i.id, color: i.color })}>
+                  <LineThumb image={i.image} art={i.art} hex={i.colorHex} />
+                  <span className="mini-main">
+                    <b>{pick(i.name, lang)}</b>
+                    <small>
+                      {[variantText(i.colorName, i.size, lang), `${i.qty} ${t.qty_short}`].filter(Boolean).join(' · ')}
+                    </small>
+                  </span>
+                  <span className="mini-sum">{formatSum(i.price * i.qty, lang)}</span>
+                </button>
+                {o.canReview && first && (
+                  <div className="line-rate">
+                    {mine ? (
+                      <>
+                        <span className="line-rate-done">
+                          <Stars value={mine.rating} size={15} />
+                          {t.rate_labels[mine.rating - 1]}
+                        </span>
+                        <button type="button" className="link-btn" onClick={() => setRating({ item: i })}>
+                          {t.rate_edit}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <StarInput value={0} size={24} label={t.rate_btn} onChange={(n) => setRating({ item: i, initial: n })} />
+                        <button type="button" className="link-btn" onClick={() => setRating({ item: i })}>
+                          {t.rate_btn}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
         <div className="summary summary--flat">
           <div className="sum-row">
@@ -437,6 +507,16 @@ export function OrderDetail({ id }: { id: string }) {
           </Button>
         )}
       </div>
+
+      <ReviewSheet
+        open={!!rating}
+        onClose={() => setRating(null)}
+        orderId={o.id}
+        item={rating?.item || null}
+        mine={rating ? o.reviews?.[rating.item.id] : undefined}
+        initial={rating?.initial}
+        onSaved={onReviewSaved}
+      />
     </Screen>
   );
 }

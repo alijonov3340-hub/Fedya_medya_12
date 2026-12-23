@@ -96,7 +96,7 @@ export function sortSizes(sizes: string[]): string[] {
   });
 }
 
-export type SortKey = 'default' | 'popular' | 'new' | 'cheap' | 'expensive' | 'discount';
+export type SortKey = 'default' | 'popular' | 'new' | 'cheap' | 'expensive' | 'discount' | 'rating';
 
 export function sortProducts(list: Product[], key: SortKey): Product[] {
   const a = [...list];
@@ -106,6 +106,8 @@ export function sortProducts(list: Product[], key: SortKey): Product[] {
     case 'cheap': return a.sort((x, y) => x.price - y.price);
     case 'expensive': return a.sort((x, y) => y.price - x.price);
     case 'discount': return a.sort((x, y) => discountOf(y) - discountOf(x));
+    // baholanganlar oldin: o'rtacha baho, keyin sharhlar soni
+    case 'rating': return a.sort((x, y) => (y.rating?.avg || 0) - (x.rating?.avg || 0) || (y.rating?.count || 0) - (x.rating?.count || 0));
     default: return a.sort((x, y) => Number(y.inStock) - Number(x.inStock) || x.sort - y.sort);
   }
 }

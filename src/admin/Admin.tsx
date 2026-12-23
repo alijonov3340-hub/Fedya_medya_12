@@ -17,6 +17,7 @@ import { Card, EmptyBox, Page, StatusDot } from './kit';
 import { type AdminNav, AdminNavCtx, type AdminPage, useAdminNav } from './nav';
 import { OrderPage, OrdersPage } from './Orders';
 import { ProductEditor, ProductsPage } from './Products';
+import { ReviewsPage } from './Reviews';
 import { AdminsPage, BotPage, PaymentsPage, SettingsPage } from './Settings';
 
 type Entry = AdminPage & { key: number };
@@ -36,6 +37,8 @@ function renderPage(p: AdminPage): ReactNode {
       return <ProductEditor id={p.id} />;
     case 'categories':
       return <CategoriesPage />;
+    case 'reviews':
+      return <ReviewsPage product={p.product} />;
     case 'banners':
       return <BannersPage />;
     case 'banner':
@@ -60,13 +63,17 @@ function kpiParts(n: number): [string, string] {
   return m ? [m[1], `${m[2]} so'm`] : [c, "so'm"];
 }
 
-/** order — bot xabaridagi «Panelda ochish» tugmasidan: shu buyurtma sahifasi darhol ochiladi */
-export default function AdminApp({ order }: { order?: string }) {
+/**
+ * order — bot xabaridagi «Panelda ochish» tugmasidan: shu buyurtma sahifasi darhol ochiladi;
+ * reviews — «Sharhlar» tugmasidan (yangi sharh haqida xabar): sharhlar sahifasi.
+ */
+export default function AdminApp({ order, reviews }: { order?: string; reviews?: boolean }) {
   const data = useAdmin((s) => s.data);
   const error = useAdmin((s) => s.error);
   const [stack, setStack] = useState<Entry[]>(() => [
     { name: 'home', key: ++seq },
     ...(order ? [{ name: 'order' as const, id: order, key: ++seq }] : []),
+    ...(reviews && !order ? [{ name: 'reviews' as const, key: ++seq }] : []),
   ]);
   const [leaving, setLeaving] = useState<Entry[]>([]);
   const stackRef = useRef(stack);
@@ -401,6 +408,13 @@ function Dashboard() {
         <Tile icon="receipt" title="Buyurtmalar" sub={stats ? `${newCount} ta yangi` : '—'} badge={newCount} onClick={() => nav.push({ name: 'orders' })} />
         <Tile icon="store" title="Mahsulotlar" sub={`${data.products.length} ta`} onClick={() => nav.push({ name: 'products' })} />
         <Tile icon="grid" title="Bo'limlar" sub={`${data.categories.length} ta`} onClick={() => nav.push({ name: 'categories' })} />
+        <Tile
+          icon="star"
+          title="Sharhlar"
+          sub={stats?.reviews ? (stats.reviews.total ? `${stats.reviews.total} ta · ★ ${stats.reviews.avg.toFixed(1).replace('.', ',')}` : "Hali yo'q") : '—'}
+          badge={stats?.reviews?.unanswered || 0}
+          onClick={() => nav.push({ name: 'reviews' })}
+        />
         <Tile icon="megaphone" title="Bannerlar" sub={`${data.banners.filter((b) => b.active).length} ta faol`} onClick={() => nav.push({ name: 'banners' })} />
         <Tile icon="percent" title="Promo-kodlar" sub={`${data.promos.filter((p) => p.active).length} ta faol`} onClick={() => nav.push({ name: 'promos' })} />
         <Tile

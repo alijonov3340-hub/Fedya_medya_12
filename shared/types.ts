@@ -50,6 +50,52 @@ export interface Product {
   sort: number;
   popularity: number;
   createdAt: string;
+  /** mijozlar bahosi (faqat katalogda, serverda hisoblanadi; bazada saqlanmaydi) */
+  rating?: RatingInfo | null;
+  /** nechta buyurtmada olingan (faqat katalogda, bekor qilinmagan buyurtmalar) */
+  orders?: number;
+}
+
+/** Mahsulot bahosi: o'rtacha (1–5) va sharhlar soni */
+export interface RatingInfo { avg: number; count: number }
+
+/** Mijozga ko'rinadigan sharh */
+export interface Review {
+  id: string;
+  rating: number;
+  text: string;
+  /** "Alisher K." — yoki bo'sh (mijoz ismini yashirgan) */
+  name: string;
+  size: string;
+  colorName: L10n | null;
+  reply: ReviewReply | null;
+  createdAt: string;
+}
+
+export interface ReviewReply { text: string; at: string }
+
+/** Mahsulot sharhlari sahifasi: umumiy baho, yulduzlar taqsimoti (1★..5★) va ro'yxat */
+export interface ReviewPage {
+  avg: number;
+  count: number;
+  dist: [number, number, number, number, number];
+  items: Review[];
+  more: boolean;
+}
+
+/** Mijozning o'z sharhi (buyurtmada, mahsulot ID si bo'yicha) */
+export interface MyReview { rating: number; text: string; anon: boolean; reply: ReviewReply | null }
+
+/** Admin ko'radigan sharh */
+export interface AdminReview extends Review {
+  productId: string;
+  orderId: string;
+  userId: number;
+  hidden: boolean;
+  anon: boolean;
+  /** mijozning to'liq ismi va telefoni (buyurtmadan) */
+  customer: { name: string; phone: string };
+  updatedAt: string;
 }
 
 /** Bo'lim belgisi (chiziqli ikonka, `src/components/CatIcons.tsx`) */
@@ -216,6 +262,10 @@ export interface Order {
   web?: string;
   /** Saytdagi mijoz uchun: chekni Telegram'da olish havolasi (`https://t.me/<bot>?start=<tgStart>`), faqat egasiga */
   tgStart?: string;
+  /** mijozga: shu buyurtmadagi mahsulotlarga qoldirgan sharhlari (mahsulot ID si bo'yicha) */
+  reviews?: Record<string, MyReview>;
+  /** mijozga: baho qo'yish mumkinmi (yetkazilgan va muammo yo'q) */
+  canReview?: boolean;
 }
 
 export interface CartLine { id: string; size: string; color: string; qty: number }

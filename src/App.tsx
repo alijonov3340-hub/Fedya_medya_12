@@ -37,9 +37,10 @@ function openDeepLink() {
   const product = sp.get('p') || (sp2.startsWith('p_') ? sp2.slice(2) : '');
   const order = sp.get('o') || (sp2.startsWith('o_') ? sp2.slice(2) : '');
   if (product) navigate.push({ name: 'product', id: product });
-  else if (order) navigate.push({ name: 'order', id: order });
+  else if (order) navigate.push({ name: 'order', id: order, ...(sp.get('rate') === '1' ? { rate: true } : {}) });
   else if (sp.get('tab') === 'orders' || sp2 === 'orders') navigate.push({ name: 'orders' });
-  else if (sp.get('admin') === '1' || sp2 === 'admin') navigate.push({ name: 'admin', ...(sp.get('ao') ? { order: sp.get('ao')! } : {}) });
+  else if (sp.get('admin') === '1' || sp2 === 'admin')
+    navigate.push({ name: 'admin', ...(sp.get('ao') ? { order: sp.get('ao')! } : {}), ...(sp.get('ar') === '1' ? { reviews: true } : {}) });
   else if (sp2.startsWith('c_')) navigate.catalog({ category: sp2.slice(2) });
   else if (sp2 === 'sale' || sp2 === 'new') navigate.catalog({ collection: sp2 });
 }
@@ -55,13 +56,13 @@ function route(e: StackEntry) {
     case 'orders':
       return <Orders />;
     case 'order':
-      return <OrderDetail id={e.id} />;
+      return <OrderDetail id={e.id} rate={e.rate} />;
     case 'about':
       return <About />;
     case 'admin':
       return (
         <Suspense fallback={<div className="center-fill"><Spinner size={28} /></div>}>
-          <AdminApp order={e.order} />
+          <AdminApp order={e.order} reviews={e.reviews} />
         </Suspense>
       );
   }

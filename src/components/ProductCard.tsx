@@ -8,6 +8,7 @@ import { haptic } from '../lib/telegram';
 import { toast, toggleFav, useStore } from '../store';
 import { Icon } from './Icons';
 import { defaultColor, ProductMedia } from './Media';
+import { fmtRating } from './Reviews';
 import { discountPct, Price } from './ui';
 
 export function FavButton({ id, className = '' }: { id: string; className?: string }) {
@@ -70,6 +71,13 @@ export const ProductCard = memo(function ProductCard({ p, rail }: { p: Product; 
       <div className="pcard-body">
         <Price price={p.price} old={p.oldPrice} lang={lang} size="sm" />
         <h3 className="pcard-name">{pick(p.name, lang)}</h3>
+        {p.rating && p.rating.count > 0 && (
+          <div className="pcard-rating">
+            <Icon name="star" size={13} />
+            <b>{fmtRating(p.rating.avg, lang)}</b>
+            <span>({t.reviews_short(p.rating.count)})</span>
+          </div>
+        )}
         {p.colors.length > 1 && (
           <div className="pcard-colors" aria-hidden="true">
             {p.colors.slice(0, 5).map((c) => (

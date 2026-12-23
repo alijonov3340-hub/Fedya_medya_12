@@ -2406,3 +2406,177 @@
 .adm-hint.adm-hint--top {
   margin: -4px 0 12px;
 }
+
+/* ---------------- sharhlar ---------------- */
+
+.adm-rv-stats {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr 1fr;
+  gap: 8px;
+  margin: 4px var(--gutter) 12px;
+}
+
+.adm-rv-stats > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.adm-rv-stats b {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.adm-rv-stats small {
+  color: var(--text-2);
+  font-size: 11.5px;
+}
+
+.adm-reviews {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: opacity 0.2s;
+}
+
+.adm-reviews.is-busy {
+  opacity: 0.6;
+}
+
+.adm-review {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 var(--gutter);
+  padding: 14px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.adm-review.is-hidden {
+  background: var(--surface-2);
+}
+
+.adm-review.is-hidden .adm-review-text {
+  color: var(--text-2);
+}
+
+.adm-review-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.adm-review-thumb {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 54px;
+  overflow: hidden;
+  border-radius: 11px;
+  background: var(--media);
+  color: var(--text-3);
+}
+
+.adm-review-thumb .img,
+.adm-review-thumb .art {
+  position: absolute;
+  inset: 0;
+}
+
+.adm-review-prod {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.adm-review-prod b {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-review-prod > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.adm-review-prod small {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.adm-review-text {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.adm-review-text.is-empty {
+  color: var(--text-3);
+  font-size: 13px;
+  font-style: italic;
+}
+
+.adm-review-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.adm-review-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.adm-review-meta .link-btn {
+  font-size: 12.5px;
+}
+
+.adm-review-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.adm-review-actions .icon-btn {
+  margin-left: auto;
+  color: var(--text-2);
+}
+
+.adm-reply-quote {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.adm-reply-quote p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-line;
+}

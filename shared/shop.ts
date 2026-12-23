@@ -2,7 +2,7 @@
  * Ilova va server uchun umumiy hisob-kitoblar: narx, chegirma, yetkazib berish, viloyatlar, holatlar.
  * Narxlar faqat shu funksiyalar bilan hisoblanadi — server buyurtmani ham shular bilan tekshiradi.
  */
-import type { L10n, Lang, OrderStatus, Promo, PublicSettings, SizeChartId } from './types.js';
+import type { L10n, Lang, Order, OrderStatus, Promo, PublicSettings, SizeChartId } from './types.js';
 
 export const pick = (t: L10n | undefined | null, lang: Lang): string =>
   !t ? '' : (lang !== 'uz' && t[lang]?.trim()) || t.uz || t.ru || t.en || '';
@@ -10,6 +10,12 @@ export const pick = (t: L10n | undefined | null, lang: Lang): string =>
 /** Buyurtma qatorining varianti: "Qora · XL", rangi yoki o'lchami yo'q tovarda — bori, hech biri bo'lmasa — bo'sh */
 export const variantText = (colorName: L10n | undefined | null, size: string | undefined | null, lang: Lang, sep = ' · '): string =>
   [pick(colorName, lang), size || ''].filter(Boolean).join(sep);
+
+/** Sharh qoldirish mumkin: buyurtma yetkazilgan va mijoz "olmadim" demagan (yoki muammo hal qilingan) */
+export const reviewable = (o: Pick<Order, 'status' | 'receiveIssue'>) => o.status === 'delivered' && !o.receiveIssue;
+
+/** Sharh matni uzunligi chegarasi */
+export const REVIEW_MAX = 1000;
 
 export const CURRENCY: Record<Lang, string> = { uz: "so'm", ru: 'сум', en: 'UZS' };
 

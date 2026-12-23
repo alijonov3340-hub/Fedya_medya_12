@@ -5,6 +5,7 @@ import type { Product, ProductImage } from '../../shared/types';
 import { Icon } from '../components/Icons';
 import { ArtBox, defaultColor, Img, imagesFor } from '../components/Media';
 import { Badges, FavButton, ProductRail } from '../components/ProductCard';
+import { fmtRating, ProductReviews, Stars } from '../components/Reviews';
 import { Screen } from '../components/Screen';
 import { Button, Empty, IconButton, OptionList, Price, SectionHead, Sheet, Skeleton, Stepper, TopBar } from '../components/ui';
 import { useT } from '../i18n';
@@ -254,6 +255,23 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
           )}
           <Badges p={p} />
           <h1 className="pdp-name">{pick(p.name, lang)}</h1>
+          {(p.rating?.count || (p.orders || 0) >= 5) && (
+            <button
+              type="button"
+              className="pdp-rating"
+              onClick={() => document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              {p.rating?.count ? (
+                <>
+                  <Stars value={p.rating.avg} size={14} />
+                  <b>{fmtRating(p.rating.avg, lang)}</b>
+                  <span>{t.reviews_n(p.rating.count)}</span>
+                </>
+              ) : null}
+              {p.rating?.count && (p.orders || 0) >= 5 ? <span className="dot">·</span> : null}
+              {(p.orders || 0) >= 5 && <span>{t.orders_n(p.orders!)}</span>}
+            </button>
+          )}
           <Price price={p.price} old={p.oldPrice} lang={lang} size="lg" />
 
           {p.colors.length > 0 && (
@@ -337,6 +355,8 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
               </span>
             </div>
           </div>
+
+          <ProductReviews p={p} />
         </div>
       </div>
 

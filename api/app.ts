@@ -7,6 +7,8 @@
  *   POST /api/app?r=order-action   — bekor qilish / qayta to'lash / naqdga o'tkazish / "oldim" / "olmadim"
  *   POST /api/app?r=promo          — promo-kodni tekshirish
  *   GET  /api/app?r=me             — admin ekanini bilish
+ *   GET  /api/app?r=reviews&id=…   — mahsulot sharhlari (umumiy baho, taqsimot, ro'yxat; &offset=…)
+ *   POST /api/app?r=review         — sharh qoldirish yoki o'zgartirish (faqat yetkazilgan buyurtmadagi mahsulotga)
  *   GET  /sitemap.xml, /robots.txt — qidiruv tizimlari uchun (vercel.json → r=sitemap, r=robots)
  *
  * Mijoz ikki xil bo'ladi: Telegram ichida (`Authorization: tma …`) yoki oddiy brauzerda — saytda
@@ -14,18 +16,19 @@
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { waitUntil } from '@vercel/functions';
-import { calcTotals, checkPromo, deliveryFee, REGIONS } from '../shared/shop.js';
+import { calcTotals, checkPromo, deliveryFee, REGIONS, reviewable } from '../shared/shop.js';
 import type { Lang, Order, OrderItem } from '../shared/types.js';
 import { clientIpHash, type Customer, getTgUser, ownsOrder, requireCustomer, webStartPayload } from './_lib/auth.js';
 import { type Db, getDb, requireDb } from './_lib/db.js';
 import {
-  deleteOrder, getOrder, getProducts, getPromo, insertOrder, isAdmin, loadSettings, newOrderId, normCode, paymentToken,
-  publicCatalog, recentOrderCount, recentWebOrders, setOrderStatus, userOrders, usePromo, webOrders,
+  deleteOrder, getOrder, getProduct, getProducts, getPromo, insertOrder, invalidateCatalogCache, isAdmin, loadSettings, newOrderId,
+  normCode, paymentToken, publicCatalog, recentOrderCount, recentWebOrders, setOrderStatus, userOrders, usePromo, webOrders,
 } from './_lib/data.js';
 import { afterNewOrder, afterReceipt, confirmReceipt, reportNotReceived } from './_lib/flow.js';
 import { body, handle, HttpError, method, noStore, q, str, text } from './_lib/http.js';
 import { readImage } from './_lib/media.js';
-import { adminTargets, refreshAdminMessages } from './_lib/notify.js';
+import { adminTargets, notifyNewReview, refreshAdminMessages } from './_lib/notify.js';
+import { orderReviews, productReviews, saveReview } from './_lib/reviews.js';
 import { createInvoiceLink } from './_lib/pay.js';
 import { maybeSetupBot } from './_lib/setup.js';
 import { appUrl, esc, tg } from './_lib/tg.js';
@@ -42,9 +45,17 @@ const WEB_LIMIT = { key: 5, ip: 10, total: 60 };
  * Saytdagi mijozga, Telegram hali ulanmagan bo'lsa — chekni botda olish havolasi uchun kod (tgStart).
  */
 const publicOrder = (o: Order, c?: Customer) => {
-  const { note: _n, adminMsgs: _m, payment: _p, web: _w, ipH: _i, linkedAt: _l, tgStart: _t, ...rest } = o as ServerOrder;
-  return c?.web && o.web === c.web && !o.userId ? { ...rest, tgStart: webStartPayload(o.id) } : rest;
+  const { note: _n, adminMsgs: _m, payment: _p, web: _w, ipH: _i, linkedAt: _l, tgStart: _t, reviews: _r, ...rest } = o as ServerOrder;
+  const out = { ...rest, canReview: reviewable(o) };
+  return c?.web && o.web === c.web && !o.userId ? { ...out, tgStart: webStartPayload(o.id) } : out;
 };
+
+/** Mijozning buyurtmalariga uning sharhlarini qo'shadi (faqat yetkazilganlar uchun so'raladi) */
+async function withReviews(d: Db, list: Order[], c: Customer) {
+  const done = list.filter((o) => o.status === 'delivered').map((o) => o.id);
+  const map = await orderReviews(d, done);
+  return list.map((o) => ({ ...publicOrder(o, c), ...(map.get(o.id) ? { reviews: map.get(o.id) } : {}) }));
+}
 
 async function catalog(req: VercelRequest, res: VercelResponse) {
   method(req, 'GET');
@@ -187,7 +198,7 @@ async function myOrders(req: VercelRequest, res: VercelResponse) {
   const d = await getDb();
   if (!d) return { ok: true, orders: [] };
   const list = c.user ? await userOrders(d, c.user.id) : await webOrders(d, c.web!);
-  return { ok: true, orders: list.map((o) => publicOrder(o, c)) };
+  return { ok: true, orders: await withReviews(d, list, c) };
 }
 
 async function oneOrder(req: VercelRequest, res: VercelResponse) {
@@ -197,7 +208,7 @@ async function oneOrder(req: VercelRequest, res: VercelResponse) {
   const d = await requireDb();
   const o = await getOrder(d, q(req, 'id'));
   if (!o || !(ownsOrder(o, c) || (c.user && (await isAdmin(c.user.id))))) throw new HttpError(404, 'not_found');
-  return { ok: true, order: publicOrder(o, c) };
+  return { ok: true, order: (await withReviews(d, [o], c))[0] };
 }
 
 async function orderAction(req: VercelRequest) {
@@ -249,6 +260,43 @@ async function orderAction(req: VercelRequest) {
     return { ok: true, order: publicOrder(r.order, c) };
   }
   throw new HttpError(400, 'action');
+}
+
+/** Mahsulot sharhlari (ochiq): CDN'da qisqa kesh, `t` bilan — yangisi */
+async function reviews(req: VercelRequest, res: VercelResponse) {
+  method(req, 'GET');
+  const id = str(q(req, 'id'), 60);
+  const offset = Math.max(0, Math.min(5000, Math.floor(Number(q(req, 'offset'))) || 0));
+  const d = await getDb();
+  const page = d && id ? await productReviews(d, id, offset, 10) : { avg: 0, count: 0, dist: [0, 0, 0, 0, 0], items: [], more: false };
+  res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+  res.setHeader('CDN-Cache-Control', q(req, 't') ? 'no-store' : 'public, s-maxage=30, stale-while-revalidate=600');
+  return { ok: true, ...page };
+}
+
+/** Mijoz sharhi: { order, product, rating 1–5, text, anon } — faqat o'z buyurtmasi, yetkazilgan bo'lsa */
+async function reviewSave(req: VercelRequest) {
+  method(req, 'POST');
+  const c = requireCustomer(req);
+  const d = await requireDb();
+  const b = body(req);
+  const o = await getOrder(d, str(b.order, 20));
+  if (!o || !ownsOrder(o, c)) throw new HttpError(404, 'not_found');
+  const productId = str(b.product, 60);
+  const r = await saveReview(d, o, productId, { rating: b.rating, text: b.text, anon: b.anon });
+  invalidateCatalogCache();
+  if (r.created) {
+    const url = appUrl(req);
+    waitUntil(
+      (async () => {
+        const p = await getProduct(d, productId);
+        const item = o.items.find((i) => i.id === productId);
+        await notifyNewReview(d, r.review, (p?.name || item?.name)?.uz || productId, url);
+      })().catch((e) => console.error('review notify', e)),
+    );
+  }
+  const mine = { rating: r.review.rating, text: r.review.text, anon: r.review.anon, reply: r.review.reply };
+  return { ok: true, review: mine, created: r.created };
 }
 
 async function promoCheck(req: VercelRequest) {
@@ -343,6 +391,8 @@ const routes: Record<string, (req: VercelRequest, res: VercelResponse) => Promis
   orders: myOrders,
   'order-action': orderAction,
   promo: promoCheck,
+  reviews,
+  review: reviewSave,
   me,
   media,
   sitemap,
