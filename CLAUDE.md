@@ -86,6 +86,7 @@ premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
 | `ADMIN_IDS` | qo'shimcha adminlar ID lari (bor, sensitive: egasining hozirgi Telegram hisobi — `ADMIN_CHAT_ID` dagi ID boshqa hisobniki chiqdi). Ular ham buyurtma xabarlarini oladi. Boshqa adminlar odatda admin panel orqali taklif havolasi bilan qo'shiladi |
 | `PAYMENT_PROVIDER_TOKEN` | (ixtiyoriy) Click/Payme tokeni; odatda admin panel → To'lov bo'limida kiritiladi |
 | `APP_URL` | (ixtiyoriy) ilova manzili; bo'lmasa production domeni ishlatiladi |
+| `SHOP_CHANNEL` | (ixtiyoriy) do'kon Telegram kanali, hozir `@alifmarket_uzz` — deploydan keyin bir marta ulanadi; odatda admin panel → Telegram kanal |
 | `OLD_BOT_TOKEN` | (ixtiyoriy, sensitive) eski bot @Aylankiyim_bot tokeni — u faqat "yangi botga ko'chdik" deb javob beradi. Odatda Vercel'siz: admin panel → Bot → "Eski bot" (bazada `kv` → `legacy-bot`); Vercel'dagisi ustun |
 
 Hech qachon tokenlarni kodga yoki git'ga yozmang — repozitoriy ochiq (public).
@@ -107,7 +108,9 @@ menyusidan va tahrirlash sahifasidan ham ochiladi). Bazada: `kv` → `channel` (
 `kv` → `channel:posts` (oxirgi 100 ta post: mahsulot, xabar ID, til, vaqt). Kanal ulanadi: admin panelda manzil
 (`@nom`, `t.me/nom`, `t.me/s/nom`, `-100…`; yopiq taklif havolasi — `channel_private_link`) → `getChat` + `getChatMember`
 (bot `administrator`, `can_post_messages` ≠ false); yoki bot kanalga admin qilinganda (`my_chat_member`, faqat do'kon admini
-qo'shgan bo'lsa va boshqa kanal ulanmagan bo'lsa — avtomatik); yoki admin kanal postini botga forward qilsa (yopiq kanallar).
+qo'shgan bo'lsa va boshqa kanal ulanmagan bo'lsa — avtomatik); yoki admin kanal postini botga forward qilsa (yopiq kanallar);
+yoki Vercel'dagi `SHOP_CHANNEL` (bot sozlanganda, har qiymat uchun bir marta — `kv` → `channel:env`; panelda uzilsa qayta ulanmaydi,
+ulanmasa keyingi sozlashda yana urinadi). `/api/setup` kanal nomi va holatini ko'rsatadi.
 Webhook `allowed_updates` da `my_chat_member` bor (setup versiyasi 6). Huquq olinsa — `error: 'not_admin'` va adminlarga xabar.
 Post: rasm (`sendPhoto` URL bilan; rad etilsa — rasm yuklab fayl qilib; bo'lmasa — matn), matn belgilash `*qalin*`, `~chizilgan~`
 (`postSegments` → `<b>`/`<s>`, qolgani esc), 1000 belgigacha (`POST_MAX`), tugmalar faqat URL: "Buyurtma berish" →

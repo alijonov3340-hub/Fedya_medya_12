@@ -8,6 +8,7 @@ import { type Db, getDb, kvDel, kvGet, kvSet } from './db.js';
 import { type BotState, loadSettings } from './data.js';
 import { appUrl, botToken, oldBotToken, tg, tgUpload, tgWith, webhookSecret } from './tg.js';
 import { pick } from '../../shared/shop.js';
+import { connectEnvChannel } from './channel.js';
 
 const SETUP_VERSION = 6; // 6: webhook my_chat_member ham oladi (bot kanalga admin qilinganini bilish uchun)
 /** Botga qo'yiladigan do'kon rasmi (public/brand). Almashsa — nomini ham o'zgartiring (-v2). */
@@ -47,8 +48,9 @@ export async function maybeSetupBot(req: VercelRequest) {
   if (st.setupVer !== ver) {
     if (st.tryAt && now - st.tryAt < 60_000) return;
     await setupBot(d, url, false);
-  } else if (!st.meAt || now - st.meAt > 6 * 3600e3) {
-    await refreshMe(d, st);
+  } else {
+    if (!st.meAt || now - st.meAt > 6 * 3600e3) await refreshMe(d, st);
+    await connectEnvChannel(d).catch((e) => console.warn('env channel', e));
   }
 }
 
@@ -140,6 +142,9 @@ export async function setupBot(d: Db | null, url: string, force: boolean) {
       error: undefined,
     };
     if (d) await kvSet(d, 'bot', next);
+    // Vercel'dagi SHOP_CHANNEL — do'kon kanali (bir marta)
+    const ch = d ? await connectEnvChannel(d).catch((e) => `Kanal ulanmadi: ${(e as Error).message}`) : null;
+    if (ch) steps.push(ch);
     return { ok: true, steps, bot: next, force };
   } catch (e) {
     const error = (e as Error).message;

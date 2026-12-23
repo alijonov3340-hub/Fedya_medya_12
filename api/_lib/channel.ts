@@ -5,15 +5,16 @@
  *  - post: rasm + matn (*qalin*, ~chizilgan~) + "Buyurtma berish" tugmasi (mahsulot havolasi);
  *  - joylangan postlar ro'yxati (oxirgi 100 ta) va o'chirish.
  * Bazada: kv → `channel` (ulangan kanal), kv → `channel:posts` (postlar).
+ * Vercel'dagi SHOP_CHANNEL (masalan @alifmarket_uz) — bot sozlanganda kanal shu manzilga bir marta ulanadi
+ * (har qiymat uchun bir marta, kv → `channel:env`; keyin panelda uzilsa yoki almashtirilsa — qayta ulanmaydi).
  */
 import crypto from 'node:crypto';
 import { POST_MAX, postButtons, postLength, postSegments, postText } from '../../shared/post.js';
 import type { Lang, Product } from '../../shared/types.js';
 import { type Db, kvGet, kvSet } from './db.js';
-import { getProduct } from './data.js';
+import { type BotState, getProduct } from './data.js';
 import { HttpError } from './http.js';
 import { absImage } from './pay.js';
-import { botInfo } from './setup.js';
 import { esc, isHttps, tg, TgError, tgUpload } from './tg.js';
 
 export interface Channel {
@@ -45,6 +46,7 @@ const POSTS_KEY = 'channel:posts';
 const POSTS_MAX = 100;
 
 export const getChannel = (d: Db) => kvGet<Channel | null>(d, 'channel', null);
+const botInfo = (d: Db) => kvGet<BotState | null>(d, 'bot', null);
 export const listPosts = (d: Db) => kvGet<ChannelPost[]>(d, POSTS_KEY, []);
 
 /** "@nom", "nom", "https://t.me/nom", "t.me/s/nom", "-100…" → getChat uchun; yopiq taklif havolasi ishlamaydi */
@@ -89,6 +91,19 @@ export async function saveChannel(d: Db, ch: Omit<Channel, 'at'>, by?: number): 
   const v: Channel = { id: ch.id, title: ch.title, ...(ch.username ? { username: ch.username } : {}), at: Date.now(), ...(by ? { by } : {}) };
   await kvSet(d, 'channel', v);
   return v;
+}
+
+/** SHOP_CHANNEL (Vercel) → kanalni ulash; natija bot sozlash qadamlariga yoziladi. Ulanmasa — keyingi safar yana urinadi. */
+export async function connectEnvChannel(d: Db): Promise<string | null> {
+  const ref = (process.env.SHOP_CHANNEL || '').trim();
+  if (!ref || (await kvGet<string>(d, 'channel:env', '')) === ref) return null;
+  try {
+    const ch = await saveChannel(d, await checkChannel(d, parseChannelRef(ref)));
+    await kvSet(d, 'channel:env', ref);
+    return `Kanal ulandi: ${ch.title}${ch.username ? ` (@${ch.username})` : ''}`;
+  } catch (e) {
+    return `Kanal (${ref}) ulanmadi: ${e instanceof HttpError ? e.code : (e as Error).message}`;
+  }
 }
 
 export async function markChannelError(d: Db, chatId: number, error: string | null) {
