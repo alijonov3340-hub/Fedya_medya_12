@@ -2,7 +2,8 @@
 
 **Loyiha nomi (Vercel):** `alif-market`
 **Production manzil:** https://alif-market-rho.vercel.app
-**Bot:** [@Aylankiyim_bot](https://t.me/Aylankiyim_bot)
+**Bot:** [@AlifMarketUz_bot](https://t.me/AlifMarketUz_bot) (2026-12 dan; eski @Aylankiyim_bot dan ko'chirildi — Telegram bot
+@manzilini o'zgartirib bo'lmaydi, shuning uchun yangi bot ochilib, Vercel'da `BOT_TOKEN` almashtirildi)
 **Til:** interfeys 3 tilda (uz / ru / en), foydalanuvchi bilan muloqot o'zbek tilida.
 Egasi dasturchi emas — tushuntirishlar oddiy, qadamma-qadam bo'lsin. Egasi uchun qo'llanma: `QOLLANMA.md`.
 

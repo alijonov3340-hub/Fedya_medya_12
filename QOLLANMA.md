@@ -3,7 +3,8 @@
 Dasturlash bilish shart emas. Hamma ishlar Telegram va brauzer orqali qilinadi.
 
 **Ilovangiz manzili (sayt ham shu):** https://alif-market-rho.vercel.app
-**Botingiz:** [@Aylankiyim_bot](https://t.me/Aylankiyim_bot)
+**Botingiz:** [@AlifMarketUz_bot](https://t.me/AlifMarketUz_bot)
+(Eski bot @Aylankiyim_bot endi ishlatilmaydi — uni o'chirmang, tavsifida yangi botga yo'llanma turadi.)
 
 Do'kon ikki joyda ishlaydi: **Telegram'da** (bot orqali) va **oddiy sayt** sifatida — Google, Chrome yoki
 istalgan brauzerda (pastda: «Saytdan buyurtma»). Ikkala joydan kelgan buyurtma ham sizga botga keladi.
@@ -16,7 +17,7 @@ Sizga faqat 1–3-qadamlarni bir marta qilish qoldi.
 
 ## 1-qadam. Botni tekshirish (1 daqiqa)
 
-1. Telegram'da **t.me/Aylankiyim_bot** ni oching va **Start** (yoki `/start`) ni bosing.
+1. Telegram'da **t.me/AlifMarketUz_bot** ni oching va **Start** (yoki `/start`) ni bosing.
 2. Bot salomlashadi va **"Do'konni ochish"** tugmasini yuboradi. Uni bosing — do'kon ochiladi.
 3. Chap pastda **"Do'kon"** tugmasi ham bor — u ham do'konni ochadi.
 
@@ -32,7 +33,7 @@ Shunda bot profilida katta **"Ochish / Open"** tugmasi chiqadi va ulashilgan mah
 to'g'ridan-to'g'ri ilovada ochiladi. Buni faqat siz qila olasiz:
 
 1. Telegram'da **@BotFather** ni oching va `/mybots` deb yozing.
-2. **@Aylankiyim_bot** ni tanlang.
+2. **@AlifMarketUz_bot** ni tanlang.
 3. **Bot Settings** → **Configure Mini App** → **Enable Mini App** ni bosing.
 4. BotFather manzil so'raydi. Shuni yuboring:
    ```
@@ -177,7 +178,7 @@ Bu havolani Instagram, Facebook, WhatsApp'ga qo'yishingiz yoki xaridorga yuboris
 Hozir faqat **naqd to'lov** (qabul qilganda) yoqilgan. Onlayn to'lov Telegram ichida, karta orqali bo'ladi,
 pul to'g'ridan-to'g'ri Click/Payme hisobingizga tushadi.
 
-1. **@BotFather** → `/mybots` → **@Aylankiyim_bot** → **Payments**.
+1. **@BotFather** → `/mybots` → **@AlifMarketUz_bot** → **Payments**.
 2. **Click** yoki **Payme** ni tanlang. BotFather sizni to'lov tizimining botiga yo'naltiradi:
    - avval **Test** rejimini ulang — sinov tokeni beriladi (`123456789:TEST:...` ko'rinishida);
    - haqiqiy pul qabul qilish uchun **Live** rejim kerak — buning uchun Click/Payme bilan shartnoma
