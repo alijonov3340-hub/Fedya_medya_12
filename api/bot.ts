@@ -5,6 +5,7 @@
  *  - mijoz xabaridagi "Buyurtmani oldim / Olmadim" tugmalari (r:<id>:y|n)
  *  - onlayn to'lov: pre_checkout_query va successful_payment
  *  - eski bot (OLD_BOT_TOKEN, o'z maxfiy kaliti bilan): har qanday xabarga "yangi botga ko'chdik" + havola (onLegacyUpdate)
+ *  - do'kon kanali: bot kanalga admin qilinsa (my_chat_member) yoki admin kanal postini botga forward qilsa — kanal ulanadi
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { NEXT_STATUS, pick, STATUS_TEXT } from '../shared/shop.js';
@@ -18,13 +19,18 @@ import { body, HttpError } from './_lib/http.js';
 import { adminKeyboard, adminTargets, customerKeyboard, notifyCustomer, refreshAdminMessages, SHORT, showReceiptResult } from './_lib/notify.js';
 import { appUrl, botToken, envAdminChats, esc, isHttps, tg, tgWith, webhookSecret } from './_lib/tg.js';
 import { legacyToken } from './_lib/setup.js';
+import { checkChannel, getChannel, markChannelError, saveChannel } from './_lib/channel.js';
 
 type OrderX = Order & { adminMsgs?: { chat: string; id: number }[] };
+type TgChat = { id: number; type: string; title?: string; username?: string };
 type Msg = {
   message_id: number;
   chat: { id: number; type: string };
   from?: { id: number; first_name?: string; last_name?: string; username?: string; language_code?: string };
   text?: string;
+  /** kanal postidan forward qilingan xabar (do'kon kanalini ulash uchun) */
+  forward_origin?: { type: string; chat?: TgChat };
+  forward_from_chat?: TgChat;
   successful_payment?: {
     currency: string;
     total_amount: number;
@@ -143,6 +149,10 @@ async function onMessage(msg: Msg, req: VercelRequest) {
 
   if (cmd === '/id') return reply(chat.id, `Sizning Telegram ID: <code>${chat.id}</code>`);
 
+  // admin kanal postini forward qildi — do'kon kanalini ulaymiz (yopiq kanallar uchun ham ishlaydi)
+  const fwd = msg.forward_origin?.type === 'channel' ? msg.forward_origin.chat : msg.forward_from_chat?.type === 'channel' ? msg.forward_from_chat : null;
+  if (fwd && d && (await isAdmin(from.id))) return connectForwarded(d, chat.id, from.id, fwd, url);
+
   if (cmd === '/start' && payload.startsWith('adm_') && d) return claimAdmin(d, msg, payload.slice(4), url);
 
   if (cmd === '/start' && payload.startsWith('w_') && d) return linkFromWeb(d, msg, payload.slice(2), url);
@@ -195,6 +205,77 @@ async function onMessage(msg: Msg, req: VercelRequest) {
     [{ text: pick(TXT.open, lang), ...web() }],
     [{ text: pick(TXT.orders, lang), ...web('?tab=orders') }],
   ]);
+}
+
+const channelPanel = (url: string) => [[{ text: '📢 Telegram kanal', web_app: { url: `${url}/?admin=1&ac=1` } }]];
+
+async function connectForwarded(d: Db, chatId: number, by: number, fwd: TgChat, url: string) {
+  try {
+    const cur = await getChannel(d);
+    const ch = await saveChannel(d, await checkChannel(d, fwd.id), by);
+    const was = cur && cur.id !== ch.id ? `\n(Oldingi kanal — ${esc(cur.title)} — uzildi.)` : '';
+    return reply(
+      chatId,
+      `✅ <b>${esc(ch.title)}</b> kanali do'konga ulandi.${was}\n\nEndi mahsulotlarni bir tugma bilan kanalga joylashingiz mumkin: Boshqaruv paneli → Telegram kanal.`,
+      channelPanel(url),
+    );
+  } catch (e) {
+    const code = e instanceof HttpError ? e.code : '';
+    const title = esc(fwd.title || 'Kanal');
+    const me = (await botUsername()) || 'bot';
+    return reply(
+      chatId,
+      code === 'channel_no_post'
+        ? `❗ Bot <b>${title}</b> kanalida admin, lekin «Xabar joylash» ruxsati o'chiq.\nKanal → Administratorlar → @${esc(me)} → «Post messages» ni yoqing va postni qayta forward qiling.`
+        : `❗ Bot <b>${title}</b> kanalida admin emas.\nKanal → Sozlamalar → Administratorlar → Admin qo'shish → @${esc(me)} ni tanlang («Xabar joylash» ruxsati bilan), so'ng postni qayta forward qiling.`,
+    );
+  }
+}
+
+async function botUsername(): Promise<string> {
+  try {
+    return (await tg<{ username: string }>('getMe')).username;
+  } catch {
+    return '';
+  }
+}
+
+/** Bot biror kanalda admin qilindi / chiqarildi */
+async function onMyChatMember(u: any, req: VercelRequest) {
+  const chat = u?.chat as TgChat | undefined;
+  if (!chat || chat.type !== 'channel') return;
+  const d = await getDb();
+  if (!d) return;
+  const nm = u.new_chat_member || {};
+  const canPost = nm.status === 'administrator' && nm.can_post_messages !== false;
+  const cur = await getChannel(d);
+  const by = Number(u.from?.id) || 0;
+  const url = appUrl(req);
+  const title = esc(chat.title || chat.username || 'Kanal');
+  if (canPost) {
+    if (cur?.id === chat.id) {
+      // huquq qaytarildi yoki kanal nomi o'zgardi
+      await saveChannel(d, { id: chat.id, title: (chat.title || cur.title).slice(0, 128), ...(chat.username ? { username: chat.username } : {}) }, cur.by);
+      return;
+    }
+    if (!by || !(await isAdmin(by))) return; // begona odam botni o'z kanaliga qo'shgan — e'tibor bermaymiz
+    if (!cur) {
+      await saveChannel(d, { id: chat.id, title: (chat.title || 'Kanal').slice(0, 128), ...(chat.username ? { username: chat.username } : {}) }, by);
+      await reply(by, `✅ <b>${title}</b> kanali do'konga ulandi.\n\nEndi mahsulotlarni bir tugma bilan kanalga joylashingiz mumkin: Boshqaruv paneli → Telegram kanal.`, channelPanel(url)).catch(() => {});
+    } else {
+      await reply(
+        by,
+        `ℹ️ Bot <b>${title}</b> kanaliga admin qilindi, lekin do'konga hozir <b>${esc(cur.title)}</b> kanali ulangan.\n\nAlmashtirish uchun yangi kanaldagi istalgan postni shu botga forward qiling.`,
+        channelPanel(url),
+      ).catch(() => {});
+    }
+    return;
+  }
+  if (cur?.id === chat.id && !cur.error) {
+    await markChannelError(d, chat.id, 'not_admin');
+    const text = `⚠️ Bot <b>${title}</b> kanalida endi post joylay olmaydi: admin emas yoki «Xabar joylash» ruxsati olingan.\n\nQayta ulash uchun botni kanalga yana admin qiling.`;
+    for (const t of await adminTargets(d)) await reply(Number(t), text).catch(() => {});
+  }
 }
 
 async function claimAdmin(d: Db, msg: Msg, code: string, url: string) {
@@ -452,6 +533,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     else if (update.callback_query) await onCallback(update.callback_query, req);
     else if (update.message?.successful_payment) await onPaid(update.message, req);
     else if (update.message) await onMessage(update.message, req);
+    else if (update.my_chat_member) await onMyChatMember(update.my_chat_member, req);
   } catch (e) {
     console.error('bot update failed', e);
   }

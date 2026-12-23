@@ -15,6 +15,7 @@ import {
   uploadErrorText, uploadImage, useFilePicker, useLeaveGuard,
 } from './kit';
 import { CategoryField, CategoryPicker, useAdminTree } from './Categories';
+import { ChannelPostSheet } from './Channel';
 import { useAdminNav } from './nav';
 
 /* =================== ro'yxat =================== */
@@ -26,6 +27,7 @@ export function ProductsPage() {
   const [cat, setCat] = useState('all');
   const [sorting, setSorting] = useState<string[] | null>(null);
   const [menu, setMenu] = useState<Product | null>(null);
+  const [posting, setPosting] = useState<Product | null>(null);
   const [saving, setSaving] = useState(false);
 
   const tree = useAdminTree();
@@ -221,6 +223,10 @@ export function ProductsPage() {
               <Icon name={menu.active ? 'eyeOff' : 'eye'} size={20} />
               {menu.active ? 'Yashirish' : "Do'konda ko'rsatish"}
             </button>
+            <button type="button" onClick={() => { setMenu(null); setPosting(menu); }}>
+              <Icon name="send" size={20} />
+              Telegram kanalga joylash
+            </button>
             <button type="button" className="is-danger" onClick={() => void remove(menu)}>
               <Icon name="trash" size={20} />
               O'chirish
@@ -228,6 +234,7 @@ export function ProductsPage() {
           </div>
         )}
       </Sheet>
+      <ChannelPostSheet product={posting} onClose={() => setPosting(null)} />
     </Page>
   );
 }
@@ -289,6 +296,7 @@ export function ProductEditor({ id }: { id?: string }) {
   const [uploading, setUploading] = useState(0);
   const [uploadErr, setUploadErr] = useState<string | null>(null);
   const [photo, setPhoto] = useState<number | null>(null);
+  const [posting, setPosting] = useState(false);
   const [colorSheet, setColorSheet] = useState(false);
   const [newSize, setNewSize] = useState('');
   const dirty = !same(d, initial);
@@ -570,6 +578,15 @@ export function ProductEditor({ id }: { id?: string }) {
         <SwitchRow label="Sotuvda bor" hint="O'chirilsa — «Tugagan» deb ko'rinadi, buyurtma qilib bo'lmaydi" checked={d.inStock} onChange={(inStock) => set({ inStock })} />
         <SwitchRow label="Do'konda ko'rsatish" hint="O'chirilsa — mijozlar bu mahsulotni ko'rmaydi" checked={d.active} onChange={(active) => set({ active })} />
       </Card>
+
+      {existing && (
+        <div className="pad">
+          <Button block variant="secondary" icon="send" onClick={() => (dirty ? toast("Avval o'zgarishlarni saqlang") : setPosting(true))}>
+            Telegram kanalga joylash
+          </Button>
+        </div>
+      )}
+      <ChannelPostSheet product={posting && existing ? existing : null} onClose={() => setPosting(false)} />
 
       {existing && (
         <div className="pad adm-danger-zone">

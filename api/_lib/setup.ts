@@ -9,7 +9,7 @@ import { type BotState, loadSettings } from './data.js';
 import { appUrl, botToken, oldBotToken, tg, tgUpload, tgWith, webhookSecret } from './tg.js';
 import { pick } from '../../shared/shop.js';
 
-const SETUP_VERSION = 5;
+const SETUP_VERSION = 6; // 6: webhook my_chat_member ham oladi (bot kanalga admin qilinganini bilish uchun)
 /** Botga qo'yiladigan do'kon rasmi (public/brand). Almashsa — nomini ham o'zgartiring (-v2). */
 const AVATAR = { tag: 'v1', path: '/brand/bot-avatar-v1.jpg' };
 let checkedThisInstance = false;
@@ -75,7 +75,7 @@ export async function setupBot(d: Db | null, url: string, force: boolean) {
     await tg('setWebhook', {
       url: `${url}/api/bot`,
       secret_token: webhookSecret(),
-      allowed_updates: ['message', 'callback_query', 'pre_checkout_query'],
+      allowed_updates: ['message', 'callback_query', 'pre_checkout_query', 'my_chat_member'],
       max_connections: 40,
     });
     steps.push(`Webhook → ${url}/api/bot`);

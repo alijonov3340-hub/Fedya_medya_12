@@ -25,10 +25,10 @@ premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
 - **Admin panel (ilova ichida):** statistika va 7 kunlik grafik, buyurtmalar (holat o'zgartirish → mijozga bot xabari,
   to'langanini belgilash, ichki izoh, yetkazib beruvchi — ism/telefon/izoh, "Muammoli" filtri va "Hal qilindi"),
   mahsulotlar (rasm yuklash, narx/chegirma, o'lcham va rang — ixtiyoriy), bo'limlar daraxti, sharhlar (javob — mijozga botdan,
-  yashirish, o'chirish), bannerlar, promo-kodlar,
+  yashirish, o'chirish), bannerlar, promo-kodlar, Telegram kanal (mahsulotni bir tugma bilan kanalga joylash),
   do'kon sozlamalari va yetkazish narxlari, to'lov tokeni, adminlar (taklif havolasi), bot holati.
   Kirish: Profil → "Boshqaruv paneli", yoki botga `/admin`, yoki `?admin=1`. Faqat adminlarga ko'rinadi.
-- **Bot:** `/start` (salomlashish + "Do'konni ochish"), `/orders`, `/help`, `/admin`, `/id` (chat ID).
+- **Bot:** `/start` (salomlashish + "Do'konni ochish"), `/orders`, `/help`, `/admin`, `/id` (chat ID); kanalga admin qilinsa yoki admin kanal postini forward qilsa — do'kon kanali ulanadi.
   Yangi buyurtma adminlarga Telegram xabar bo'lib keladi, holat o'zgarsa mijozga xabar boradi.
   Mijoz tugmalari: `r:<id>:y` (oldim) / `r:<id>:n` (olmadim) — admin tekshiruvidan oldin, faqat buyurtma egasi uchun.
   `/start w_<id>_<kod>` — saytdagi buyurtmani Telegram'ga ulash (bir marta, boshqa hisobga qayta ulanmaydi).
@@ -45,7 +45,7 @@ premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
 - `api/` — Vercel funksiyalari:
   - `app.ts` — katalog, buyurtma berish (narx serverda qayta hisoblanadi, `initData` imzosi yoki saytda `X-Web-Key` tekshiriladi),
     buyurtmalarim, promo-kod, `sitemap`/`robots`.
-  - `admin.ts` — admin API (`?a=stats|orders|order|catalog|admins`, POST `{a: ...}`), faqat adminlar uchun.
+  - `admin.ts` — admin API (`?a=stats|orders|order|catalog|admins|reviews|channel`, POST `{a: ...}`), faqat adminlar uchun.
   - `bot.ts` — bot webhook'i (buyruqlar, to'lov `pre_checkout_query`/`successful_payment`, admin taklifi).
   - `setup.ts` — holat sahifasi va botni ulash: `https://<manzil>/api/setup` (JSON: `?format=json`).
   - `_lib/` — umumiy yordamchilar: `db.ts` (Neon Postgres, jadvallar o'zi yaratiladi: kv, items, orders, media;
@@ -100,6 +100,21 @@ bazada saqlanmaydi. API: `GET /api/app?r=reviews&id=…&offset=…` (CDN 30 s), 
 `canReview`; admin: `?a=reviews&f=all|unanswered|low|hidden`, POST `review.reply|review.hide|review.delete`, `stats.reviews`.
 Bot: mijoz "oldim" degach (yoki "Yetkazildi" xabarida, tasdiqlagan bo'lsa) "⭐ Baho qo'yish" tugmasi → `/?o=<id>&rate=1`;
 yangi sharh adminlarga keladi ("💬 Sharhlar" → `/?admin=1&ar=1`); admin javobi mijozga botdan boradi.
+
+## Telegram kanal (reklama)
+`api/_lib/channel.ts`, `shared/post.ts`, admin `src/admin/Channel.tsx` (`ChannelPage`, `ChannelPostSheet` — mahsulotlar ro'yxati
+menyusidan va tahrirlash sahifasidan ham ochiladi). Bazada: `kv` → `channel` ({id, title, username?, at, by?, error?: 'not_admin'}),
+`kv` → `channel:posts` (oxirgi 100 ta post: mahsulot, xabar ID, til, vaqt). Kanal ulanadi: admin panelda manzil
+(`@nom`, `t.me/nom`, `t.me/s/nom`, `-100…`; yopiq taklif havolasi — `channel_private_link`) → `getChat` + `getChatMember`
+(bot `administrator`, `can_post_messages` ≠ false); yoki bot kanalga admin qilinganda (`my_chat_member`, faqat do'kon admini
+qo'shgan bo'lsa va boshqa kanal ulanmagan bo'lsa — avtomatik); yoki admin kanal postini botga forward qilsa (yopiq kanallar).
+Webhook `allowed_updates` da `my_chat_member` bor (setup versiyasi 6). Huquq olinsa — `error: 'not_admin'` va adminlarga xabar.
+Post: rasm (`sendPhoto` URL bilan; rad etilsa — rasm yuklab fayl qilib; bo'lmasa — matn), matn belgilash `*qalin*`, `~chizilgan~`
+(`postSegments` → `<b>`/`<s>`, qolgani esc), 1000 belgigacha (`POST_MAX`), tugmalar faqat URL: "Buyurtma berish" →
+`t.me/<bot>?start=p_<id>` (asosiy Mini App yoqilgan bo'lsa `startapp`), "Do'konga o'tish". Til: uz/ru/en.
+Admin API: `?a=channel`, POST `channel.connect {chat}`, `channel.disconnect`, `channel.post {product, text, image, lang}`,
+`channel.delete {id, forget?}` (Telegram o'chira olmasa — 409 `post_delete_failed`, `forget` — faqat ro'yxatdan).
+Bot xabaridagi tugma → `/?admin=1&ac=1` (kanal sahifasi).
 
 ## Bo'limlar daraxti
 `Category.parent` (yuqori bo'lim — `null`), `icon` (`CAT_ICONS` dan), `image`. Mahsulot istalgan darajadagi bo'limga qo'yiladi;

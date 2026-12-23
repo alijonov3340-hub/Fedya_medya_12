@@ -104,6 +104,20 @@ Admin panel ilovaning ichida. Uni faqat adminlar ko'radi (siz — asosiy adminsi
    - Bosh sahifadagi **Sharhlar** plitkasida qizil raqam — javob yozilmagan sharhlar soni.
 6. **Promo-kodlar** — masalan `QISH20` → 20% chegirma. Mijoz kodni savatda kiritadi.
    Muddat, eng kam summa va necha marta ishlatilishini belgilash mumkin.
+7. **Telegram kanal** — mahsulotni bir tugma bilan do'kon kanaliga joylash (reklama).
+   - *Kanalni ulash (bir marta):* kanal → **Sozlamalar** → **Administratorlar** → **Admin qo'shish** → **@AlifMarketUz_bot**
+     («Xabar joylash» ruxsati yoqilgan bo'lsin). Keyin Admin panel → **Telegram kanal** → kanal manzilini yozing
+     (masalan `@alifmarket_uz`) → **Ulash**. Kanal yopiq bo'lsa (manzili yo'q) — kanaldagi istalgan postni botga forward qiling.
+     Botni kanalga endi admin qilsangiz, kanal o'zi ulanadi va bot sizga "✅ kanali do'konga ulandi" deb yozadi.
+   - *Post joylash:* **Mahsulotlar** → mahsulot yonidagi **⋯** → **"Telegram kanalga joylash"** (yoki mahsulot sahifasining
+     pastidagi tugma, yoki **Telegram kanal** → **Mahsulot tanlash**). Oynada tilni (o'zbekcha/ruscha/inglizcha) va rasmni tanlang,
+     matnni xohlasangiz o'zgartiring: `*so'z*` — **qalin**, `~so'z~` — ~~ustidan chizilgan~~ (eski narx uchun).
+     "Kanalda shunday ko'rinadi" qismida post qanday chiqishini ko'rasiz. **Joylash** ni bosing.
+   - Post ostida **"🛍 Buyurtma berish"** tugmasi bo'ladi — mijoz bossa, shu mahsulot ochiladi.
+     Asosiy Mini App yoqilgan bo'lsa (2-qadam), do'kon to'g'ridan-to'g'ri ochiladi.
+   - *Joylangan postlar* ro'yxatida 🗗 — kanalda ko'rish, 🗑 — kanaldan o'chirish. Telegram eski postni o'chirishga ruxsat
+     bermasa, uni kanalda qo'lda o'chirasiz.
+   - Bot kanaldan chiqarilsa yoki ruxsati olinsa, bot sizga ogohlantirish yuboradi.
 
 ---
 

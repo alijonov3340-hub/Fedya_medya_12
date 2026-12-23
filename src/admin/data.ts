@@ -36,6 +36,30 @@ export interface AdminData {
   bot: BotStatus | null;
   blob: boolean;
   adminCount: number;
+  /** do'kon Telegram kanali (mahsulot postlari uchun) */
+  channel: ChannelInfo | null;
+}
+
+export interface ChannelInfo {
+  id: number;
+  title: string;
+  username?: string;
+  at: number;
+  /** 'not_admin' — bot kanaldan chiqarilgan yoki post joylash huquqi olingan */
+  error?: string;
+}
+
+export interface ChannelPost {
+  id: string;
+  product: string;
+  name: string;
+  thumb?: string;
+  chat: number;
+  message: number;
+  lang: 'uz' | 'ru' | 'en';
+  photo: boolean;
+  at: number;
+  by: number;
 }
 
 export interface Stats {
@@ -164,6 +188,16 @@ const ERRORS: Record<string, string> = {
   bot_token_invalid: "Telegram bu tokenni qabul qilmadi. Token eskirgan yoki xato nusxalangan — qayta nusxalang.",
   same_bot: "Bu — hozirgi (yangi) botning tokeni. Bu yerga ESKI botning tokenini qo'ying.",
   legacy_env: "Eski bot tokeni Vercel sozlamalarida (OLD_BOT_TOKEN) turibdi — uni o'sha yerda o'zgartiring.",
+  channel_format: "Kanal manzilini @ bilan yozing, masalan: @alifmarket_uz (yoki t.me/alifmarket_uz havolasini qo'ying).",
+  channel_private_link: "Bu yopiq kanalning taklif havolasi — u bilan ulab bo'lmaydi. Kanaldagi istalgan postni botga forward qiling: kanal o'zi ulanadi.",
+  channel_not_found: "Kanal topilmadi. Manzilni tekshiring. Kanal yopiq bo'lsa, undagi istalgan postni botga forward qiling.",
+  not_channel: "Bu manzil kanal emas (guruh yoki foydalanuvchi). Telegram kanal manzilini yozing.",
+  channel_not_admin: "Bot bu kanalda admin emas. Kanal → Sozlamalar → Administratorlar → Admin qo'shish → botni tanlang.",
+  channel_no_post: "Bot kanalda admin, lekin «Xabar joylash» (Post messages) ruxsati o'chiq. Kanal → Administratorlar → bot → shu ruxsatni yoqing.",
+  no_channel: 'Avval Telegram kanalni ulang.',
+  post_too_long: "Matn juda uzun: Telegram rasm ostiga 1000 belgigacha yozishga ruxsat beradi. Tavsifni qisqartiring.",
+  post_failed: "Telegram postni qabul qilmadi. Birozdan so'ng qayta urinib ko'ring.",
+  post_delete_failed: "Telegram bu postni o'chirishga ruxsat bermadi (eski post bo'lishi mumkin). Uni kanalda qo'lda o'chiring.",
   env_admin: "Asosiy adminni bu yerdan o'chirib bo'lmaydi (u Vercel sozlamalarida).",
   self: "O'zingizni adminlikdan o'chira olmaysiz.",
   no_db: "Ma'lumotlar bazasi ulanmagan. Qo'llanmadagi «Neon» bo'limini bajaring.",

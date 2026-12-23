@@ -16,7 +16,8 @@ export type AdminPage =
   | { name: 'settings' }
   | { name: 'payments' }
   | { name: 'admins' }
-  | { name: 'bot' };
+  | { name: 'bot' }
+  | { name: 'channel' };
 
 export interface AdminNav {
   push(p: AdminPage): void;

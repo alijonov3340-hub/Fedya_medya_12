@@ -11,6 +11,7 @@ import { haptic, useBackHandler } from '../lib/telegram';
 import { toast } from '../store';
 import './admin.css';
 import { CategoriesPage } from './Categories';
+import { ChannelPage } from './Channel';
 import { BannerEditor, BannersPage, PromosPage } from './Content';
 import { compact, loadAdmin, loadStats, type Stats, sum, useAdmin } from './data';
 import { Card, EmptyBox, Page, StatusDot } from './kit';
@@ -53,6 +54,8 @@ function renderPage(p: AdminPage): ReactNode {
       return <AdminsPage />;
     case 'bot':
       return <BotPage />;
+    case 'channel':
+      return <ChannelPage />;
   }
 }
 
@@ -66,14 +69,16 @@ function kpiParts(n: number): [string, string] {
 /**
  * order — bot xabaridagi «Panelda ochish» tugmasidan: shu buyurtma sahifasi darhol ochiladi;
  * reviews — «Sharhlar» tugmasidan (yangi sharh haqida xabar): sharhlar sahifasi.
+ * channel — bot xabaridagi «Telegram kanal» tugmasidan (kanal ulanganda): kanal sahifasi.
  */
-export default function AdminApp({ order, reviews }: { order?: string; reviews?: boolean }) {
+export default function AdminApp({ order, reviews, channel }: { order?: string; reviews?: boolean; channel?: boolean }) {
   const data = useAdmin((s) => s.data);
   const error = useAdmin((s) => s.error);
   const [stack, setStack] = useState<Entry[]>(() => [
     { name: 'home', key: ++seq },
     ...(order ? [{ name: 'order' as const, id: order, key: ++seq }] : []),
     ...(reviews && !order ? [{ name: 'reviews' as const, key: ++seq }] : []),
+    ...(channel && !order && !reviews ? [{ name: 'channel' as const, key: ++seq }] : []),
   ]);
   const [leaving, setLeaving] = useState<Entry[]>([]);
   const stackRef = useRef(stack);
@@ -414,6 +419,13 @@ function Dashboard() {
           sub={stats?.reviews ? (stats.reviews.total ? `${stats.reviews.total} ta · ★ ${stats.reviews.avg.toFixed(1).replace('.', ',')}` : "Hali yo'q") : '—'}
           badge={stats?.reviews?.unanswered || 0}
           onClick={() => nav.push({ name: 'reviews' })}
+        />
+        <Tile
+          icon="send"
+          title="Telegram kanal"
+          sub={data.channel ? data.channel.title : 'Ulanmagan'}
+          dot={data.channel ? (data.channel.error ? 'warn' : 'ok') : 'off'}
+          onClick={() => nav.push({ name: 'channel' })}
         />
         <Tile icon="megaphone" title="Bannerlar" sub={`${data.banners.filter((b) => b.active).length} ta faol`} onClick={() => nav.push({ name: 'banners' })} />
         <Tile icon="percent" title="Promo-kodlar" sub={`${data.promos.filter((p) => p.active).length} ta faol`} onClick={() => nav.push({ name: 'promos' })} />

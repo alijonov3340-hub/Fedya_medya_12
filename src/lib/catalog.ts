@@ -3,6 +3,7 @@
  */
 import { useMemo } from 'react';
 import { buildTree, type Tree } from '../../shared/tree';
+import { productDeepLink } from '../../shared/post';
 import type { Category, Product } from '../../shared/types';
 import { useStore } from '../store';
 import type { Collection } from './router';
@@ -114,6 +115,5 @@ export function sortProducts(list: Product[], key: SortKey): Product[] {
 
 /** Mahsulotning t.me havolasi (ulashish uchun). */
 export function productLink(botUsername: string, mainApp: boolean, id: string, fallbackUrl: string) {
-  if (!botUsername) return fallbackUrl;
-  return mainApp ? `https://t.me/${botUsername}?startapp=p_${id}` : `https://t.me/${botUsername}?start=p_${id}`;
+  return botUsername ? productDeepLink(botUsername, mainApp, id) : fallbackUrl;
 }

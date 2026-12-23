@@ -1,0 +1,219 @@
+/**
+ * Telegram kanal: do'kon kanaliga mahsulot postlarini joylash.
+ *  - kanal ulash: admin panelda @manzil (yoki havola) yoziladi, yoki bot kanalga admin qilinganda (my_chat_member)
+ *    o'zi ulanadi, yoki kanaldagi postni botga forward qilinadi (yopiq kanallar uchun);
+ *  - post: rasm + matn (*qalin*, ~chizilgan~) + "Buyurtma berish" tugmasi (mahsulot havolasi);
+ *  - joylangan postlar ro'yxati (oxirgi 100 ta) va o'chirish.
+ * Bazada: kv → `channel` (ulangan kanal), kv → `channel:posts` (postlar).
+ */
+import crypto from 'node:crypto';
+import { POST_MAX, postButtons, postLength, postSegments, postText } from '../../shared/post.js';
+import type { Lang, Product } from '../../shared/types.js';
+import { type Db, kvGet, kvSet } from './db.js';
+import { getProduct } from './data.js';
+import { HttpError } from './http.js';
+import { absImage } from './pay.js';
+import { botInfo } from './setup.js';
+import { esc, isHttps, tg, TgError, tgUpload } from './tg.js';
+
+export interface Channel {
+  id: number;
+  title: string;
+  username?: string;
+  at: number;
+  /** kim ulagan (Telegram ID) */
+  by?: number;
+  /** 'not_admin' — bot kanaldan chiqarilgan yoki post joylash huquqi olingan */
+  error?: string;
+}
+
+export interface ChannelPost {
+  id: string;
+  product: string;
+  /** mahsulot nomi (joylangan paytdagi) — mahsulot o'chirilsa ham ro'yxatda ko'rinsin */
+  name: string;
+  thumb?: string;
+  chat: number;
+  message: number;
+  lang: Lang;
+  photo: boolean;
+  at: number;
+  by: number;
+}
+
+const POSTS_KEY = 'channel:posts';
+const POSTS_MAX = 100;
+
+export const getChannel = (d: Db) => kvGet<Channel | null>(d, 'channel', null);
+export const listPosts = (d: Db) => kvGet<ChannelPost[]>(d, POSTS_KEY, []);
+
+/** "@nom", "nom", "https://t.me/nom", "t.me/s/nom", "-100…" → getChat uchun; yopiq taklif havolasi ishlamaydi */
+export function parseChannelRef(input: unknown): string | number {
+  let s = String(input ?? '').trim().slice(0, 200);
+  if (/^-100\d{5,15}$/.test(s)) return Number(s);
+  s = s.replace(/^https?:\/\//i, '').replace(/^(?:www\.)?(?:t|telegram)\.(?:me|dog)\//i, '');
+  if (/^(?:\+|joinchat\/)/i.test(s)) throw new HttpError(400, 'channel_private_link');
+  s = s.replace(/^s\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '');
+  if (!/^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(s)) throw new HttpError(400, 'channel_format');
+  return '@' + s;
+}
+
+async function botId(d: Db): Promise<number> {
+  const st = await botInfo(d);
+  if (st?.id) return st.id;
+  return (await tg<{ id: number }>('getMe')).id;
+}
+
+/** Kanal borligini va bot unda post joylay olishini tekshiradi */
+export async function checkChannel(d: Db, ref: string | number): Promise<Omit<Channel, 'at'>> {
+  let chat: { id: number; type: string; title?: string; username?: string };
+  try {
+    chat = await tg('getChat', { chat_id: ref });
+  } catch (e) {
+    if (e instanceof TgError && e.code === 403) throw new HttpError(400, 'channel_not_admin');
+    throw new HttpError(400, 'channel_not_found');
+  }
+  if (chat.type !== 'channel') throw new HttpError(400, 'not_channel');
+  let m: { status: string; can_post_messages?: boolean };
+  try {
+    m = await tg('getChatMember', { chat_id: chat.id, user_id: await botId(d) });
+  } catch {
+    throw new HttpError(400, 'channel_not_admin');
+  }
+  if (m.status !== 'administrator') throw new HttpError(400, 'channel_not_admin');
+  if (m.can_post_messages === false) throw new HttpError(400, 'channel_no_post');
+  return { id: chat.id, title: (chat.title || chat.username || 'Kanal').slice(0, 128), ...(chat.username ? { username: chat.username } : {}) };
+}
+
+export async function saveChannel(d: Db, ch: Omit<Channel, 'at'>, by?: number): Promise<Channel> {
+  const v: Channel = { id: ch.id, title: ch.title, ...(ch.username ? { username: ch.username } : {}), at: Date.now(), ...(by ? { by } : {}) };
+  await kvSet(d, 'channel', v);
+  return v;
+}
+
+export async function markChannelError(d: Db, chatId: number, error: string | null) {
+  const cur = await getChannel(d);
+  if (!cur || cur.id !== chatId || (cur.error || null) === error) return;
+  const { error: _old, ...rest } = cur;
+  await kvSet(d, 'channel', error ? { ...rest, error } : rest);
+}
+
+/** Telegram xatosi kanal huquqi bilan bog'liqmi (bot chiqarilgan, huquqi olingan) */
+const rightsError = (e: unknown) =>
+  e instanceof TgError &&
+  (e.code === 403 || /rights|not enough|administrator|chat not found|CHAT_WRITE_FORBIDDEN|not a member|CHAT_ADMIN_REQUIRED/i.test(e.description));
+
+/** Matn → Telegram HTML: faqat <b> va <s>, qolgani esc qilinadi */
+export function postHtml(text: string): string {
+  return postSegments(text)
+    .map((s) => (s.b ? `<b>${esc(s.text)}</b>` : s.s ? `<s>${esc(s.text)}</s>` : esc(s.text)))
+    .join('');
+}
+
+export function cleanPostText(v: unknown): string {
+  return String(v ?? '')
+    .replace(/\r\n?/g, '\n')
+    // boshqaruv belgilari (qator oxiridan tashqari) olib tashlanadi
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '')
+    .replace(/\n{4,}/g, '\n\n\n')
+    .trim();
+}
+
+async function uploadPhoto(url: string, fields: Record<string, string>) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error(`photo ${r.status}`);
+  const type = r.headers.get('content-type') || 'image/jpeg';
+  if (!type.startsWith('image/')) throw new Error('not an image');
+  const buf = await r.arrayBuffer();
+  if (buf.byteLength > 10 * 1024 * 1024) throw new Error('too big');
+  const ext = type.includes('png') ? 'png' : type.includes('webp') ? 'webp' : 'jpg';
+  return tgUpload<{ message_id: number }>('sendPhoto', fields, { photo: { data: new Blob([buf], { type }), name: `photo.${ext}` } });
+}
+
+export interface PostInput { product: string; text?: string; image?: number; lang: Lang }
+
+export async function postProduct(d: Db, inp: PostInput, base: string, by: number): Promise<ChannelPost> {
+  const ch = await getChannel(d);
+  if (!ch) throw new HttpError(400, 'no_channel');
+  const p: Product | null = await getProduct(d, inp.product);
+  if (!p) throw new HttpError(404, 'not_found');
+  const st = await botInfo(d);
+  let username = st?.username;
+  if (!username) username = (await tg<{ username: string }>('getMe')).username;
+  const text = cleanPostText(inp.text) || postText(p, inp.lang);
+  if (postLength(text) > POST_MAX) throw new HttpError(400, 'post_too_long', { max: POST_MAX });
+  const html = postHtml(text);
+  const kb = { inline_keyboard: postButtons(username, !!st?.mainApp, p.id, inp.lang) };
+  const img = p.images?.[inp.image ?? 0] || p.images?.[0];
+  const photo = absImage(img?.url, base);
+
+  let msg: { message_id: number } | null = null;
+  let withPhoto = false;
+  const fail = async (e: unknown): Promise<never> => {
+    if (rightsError(e)) {
+      await markChannelError(d, ch.id, 'not_admin');
+      throw new HttpError(400, 'channel_not_admin');
+    }
+    console.error('channel post failed', e);
+    throw new HttpError(502, 'post_failed');
+  };
+  if (isHttps(photo)) {
+    try {
+      msg = await tg('sendPhoto', { chat_id: ch.id, photo, caption: html, parse_mode: 'HTML', reply_markup: kb });
+      withPhoto = true;
+    } catch (e) {
+      if (rightsError(e)) await fail(e);
+      // Telegram manzildan ololmadi (format, hajm) — rasmni o'zimiz yuklab, fayl qilib yuboramiz
+      try {
+        msg = await uploadPhoto(photo, { chat_id: String(ch.id), caption: html, parse_mode: 'HTML', reply_markup: JSON.stringify(kb) });
+        withPhoto = true;
+      } catch (e2) {
+        if (rightsError(e2)) await fail(e2);
+        console.warn('channel photo failed, sending text', (e2 as Error).message);
+      }
+    }
+  }
+  if (!msg) {
+    try {
+      msg = await tg('sendMessage', { chat_id: ch.id, text: html, parse_mode: 'HTML', reply_markup: kb, link_preview_options: { is_disabled: true } });
+    } catch (e) {
+      await fail(e);
+    }
+  }
+  const post: ChannelPost = {
+    id: crypto.randomBytes(6).toString('hex'),
+    product: p.id,
+    name: p.name.uz,
+    ...(img?.thumb || img?.url ? { thumb: img.thumb || img.url } : {}),
+    chat: ch.id,
+    message: msg!.message_id,
+    lang: inp.lang,
+    photo: withPhoto,
+    at: Date.now(),
+    by,
+  };
+  const posts = await listPosts(d);
+  await kvSet(d, POSTS_KEY, [post, ...posts].slice(0, POSTS_MAX));
+  if (ch.error) await markChannelError(d, ch.id, null);
+  return post;
+}
+
+/** Postni kanaldan o'chirish. forget — faqat ro'yxatdan (Telegram o'chirishga ruxsat bermaganda) */
+export async function deletePost(d: Db, id: string, forget = false): Promise<ChannelPost[]> {
+  const posts = await listPosts(d);
+  const post = posts.find((x) => x.id === id);
+  if (!post) throw new HttpError(404, 'not_found');
+  if (!forget) {
+    try {
+      await tg('deleteMessage', { chat_id: post.chat, message_id: post.message });
+    } catch (e) {
+      // allaqachon o'chirilgan bo'lsa — ro'yxatdan ham olib tashlaymiz
+      if (!(e instanceof TgError && /message to delete not found|MESSAGE_ID_INVALID/i.test(e.description))) {
+        throw new HttpError(409, 'post_delete_failed');
+      }
+    }
+  }
+  const next = (await listPosts(d)).filter((x) => x.id !== id);
+  await kvSet(d, POSTS_KEY, next);
+  return next;
+}

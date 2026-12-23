@@ -1,6 +1,6 @@
 /**
  * Admin panel API. Faqat adminlar (ADMIN_CHAT_ID yoki taklif havolasi orqali qo'shilganlar) uchun.
- *   GET  /api/admin?a=stats | orders | order | catalog | admins | reviews
+ *   GET  /api/admin?a=stats | orders | order | catalog | admins | reviews | channel
  *   POST /api/admin  { a: 'order.status' | 'order.paid' | 'order.note' | 'product.save' | ... }
  */
 import crypto from 'node:crypto';
@@ -23,6 +23,7 @@ import { notifyReviewReply, refreshAdminMessages } from './_lib/notify.js';
 import { deleteReview, getReview, hideReview, listReviews, replyReview, reviewCounts, type ReviewFilter } from './_lib/reviews.js';
 import { testPaymentToken } from './_lib/pay.js';
 import { botInfo, legacyToken, saveLegacyToken, setupBot } from './_lib/setup.js';
+import { checkChannel, deletePost, getChannel, listPosts, parseChannelRef, postProduct, saveChannel } from './_lib/channel.js';
 import { appUrl, botToken, envAdminUsers, isBotToken, tg, tgWith } from './_lib/tg.js';
 
 type OrderX = Order & { adminMsgs?: { chat: string; id: number }[] };
@@ -157,7 +158,7 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
 
   /* ---------- katalog ---------- */
   catalog: async (_req, d) => {
-    const [products, categories, banners, promos, s, admins, bot, legacy] = await Promise.all([
+    const [products, categories, banners, promos, s, admins, bot, legacy, channel] = await Promise.all([
       loadItems<Product>(d, 'product'),
       loadItems<Category>(d, 'category'),
       loadItems<Banner>(d, 'banner'),
@@ -166,6 +167,7 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
       dbAdmins(d),
       botInfo(d),
       legacyToken(d),
+      getChannel(d),
     ]);
     const token = paymentToken(s.priv);
     return {
@@ -194,7 +196,36 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
         : null,
       blob: blobEnabled(),
       adminCount: new Set([...envAdminUsers(), ...admins.map((a) => a.id)]).size,
+      channel,
     };
+  },
+
+  /* ---------- Telegram kanal (reklama) ---------- */
+  channel: async (_req, d) => {
+    const [channel, posts] = await Promise.all([getChannel(d), listPosts(d)]);
+    return { ok: true, channel, posts };
+  },
+
+  'channel.connect': async (_req, d, b, me) => {
+    const ch = await checkChannel(d, parseChannelRef(b.chat));
+    return { ok: true, channel: await saveChannel(d, ch, me.id) };
+  },
+
+  'channel.disconnect': async (_req, d) => {
+    await kvDel(d, 'channel');
+    return { ok: true, channel: null };
+  },
+
+  'channel.post': async (req, d, b, me) => {
+    const lang = (['uz', 'ru', 'en'].includes(b.lang) ? b.lang : 'uz') as 'uz' | 'ru' | 'en';
+    const image = Number.isInteger(b.image) && b.image >= 0 && b.image < 30 ? (b.image as number) : 0;
+    const post = await postProduct(d, { product: str(b.product, 60), text: typeof b.text === 'string' ? b.text.slice(0, 4000) : '', image, lang }, appUrl(req), me.id);
+    return { ok: true, post, channel: await getChannel(d) };
+  },
+
+  'channel.delete': async (_req, d, b) => {
+    const posts = await deletePost(d, str(b.id, 20), bool(b.forget, false));
+    return { ok: true, posts };
   },
 
   'product.save': async (_req, d, b) => {

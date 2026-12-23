@@ -40,7 +40,7 @@ function openDeepLink() {
   else if (order) navigate.push({ name: 'order', id: order, ...(sp.get('rate') === '1' ? { rate: true } : {}) });
   else if (sp.get('tab') === 'orders' || sp2 === 'orders') navigate.push({ name: 'orders' });
   else if (sp.get('admin') === '1' || sp2 === 'admin')
-    navigate.push({ name: 'admin', ...(sp.get('ao') ? { order: sp.get('ao')! } : {}), ...(sp.get('ar') === '1' ? { reviews: true } : {}) });
+    navigate.push({ name: 'admin', ...(sp.get('ao') ? { order: sp.get('ao')! } : {}), ...(sp.get('ar') === '1' ? { reviews: true } : {}), ...(sp.get('ac') === '1' ? { channel: true } : {}) });
   else if (sp2.startsWith('c_')) navigate.catalog({ category: sp2.slice(2) });
   else if (sp2 === 'sale' || sp2 === 'new') navigate.catalog({ collection: sp2 });
 }
@@ -62,7 +62,7 @@ function route(e: StackEntry) {
     case 'admin':
       return (
         <Suspense fallback={<div className="center-fill"><Spinner size={28} /></div>}>
-          <AdminApp order={e.order} reviews={e.reviews} />
+          <AdminApp order={e.order} reviews={e.reviews} channel={e.channel} />
         </Suspense>
       );
   }
