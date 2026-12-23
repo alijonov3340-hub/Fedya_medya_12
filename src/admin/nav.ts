@@ -13,6 +13,8 @@ export type AdminPage =
   | { name: 'banners' }
   | { name: 'banner'; id?: string }
   | { name: 'promos' }
+  | { name: 'sales' }
+  | { name: 'sale'; id?: string }
   | { name: 'settings' }
   | { name: 'payments' }
   | { name: 'admins' }

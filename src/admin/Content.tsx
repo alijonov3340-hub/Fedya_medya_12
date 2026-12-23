@@ -18,6 +18,7 @@ import {
   TextInput, uploadErrorText, uploadImage, useFilePicker, useLeaveGuard,
 } from './kit';
 import { CategoryField } from './Categories';
+import { fromLocal, period, toLocal } from './Sales';
 import { useAdminNav } from './nav';
 
 /** Tartibni o'zgartirish (kategoriya yoki banner) */
@@ -78,6 +79,7 @@ export function BannersPage() {
                   <input type="checkbox" className="switch" checked={b.active} onChange={() => void toggle(b)} />
                   {b.active ? 'Faol' : 'Yashirin'}
                 </label>
+                {(b.start || b.end) && <span className={`adm-sale-state ${b.end && Date.parse(b.end) <= Date.now() ? '' : 'is-warn'}`}>{period(b)}</span>}
                 <MoveButtons index={i} count={data.banners.length} onMove={move} />
               </div>
             </div>
@@ -94,6 +96,7 @@ const ACTIONS: { value: ActionType; label: string }[] = [
   { value: 'collection', label: "To'plam (yangi / xit / chegirma)" },
   { value: 'category', label: "Bo'lim" },
   { value: 'product', label: 'Mahsulot' },
+  { value: 'sale', label: 'Aksiya' },
   { value: 'url', label: 'Havola (sayt yoki kanal)' },
 ];
 
@@ -112,8 +115,8 @@ export function BannerEditor({ id }: { id?: string }) {
   const initial = useMemo<BannerDraft>(
     () =>
       existing
-        ? { id: existing.id, title: existing.title, subtitle: existing.subtitle || { uz: '' }, cta: existing.cta || { uz: '' }, image: existing.image || null, arts: existing.arts || [], theme: existing.theme, action: existing.action, active: existing.active }
-        : { title: { uz: '' }, subtitle: { uz: '' }, cta: { uz: "Ko'rish" }, image: null, arts: [{ art: 'hoodie', color: '#5d6443' }], theme: 'dark', action: { type: 'collection', value: 'new' }, active: true },
+        ? { id: existing.id, title: existing.title, subtitle: existing.subtitle || { uz: '' }, cta: existing.cta || { uz: '' }, image: existing.image || null, arts: existing.arts || [], theme: existing.theme, action: existing.action, active: existing.active, start: existing.start ?? null, end: existing.end ?? null }
+        : { title: { uz: '' }, subtitle: { uz: '' }, cta: { uz: "Ko'rish" }, image: null, arts: [{ art: 'hoodie', color: '#5d6443' }], theme: 'dark', action: { type: 'collection', value: 'new' }, active: true, start: null, end: null },
     [], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const [d, setD] = useState<BannerDraft>(initial);
@@ -144,7 +147,17 @@ export function BannerEditor({ id }: { id?: string }) {
 
   const setAction = (type: ActionType) => {
     const a: BannerAction =
-      type === 'none' ? { type } : type === 'collection' ? { type, value: 'new' } : type === 'category' ? { type, value: data.categories[0]?.id || '' } : type === 'product' ? { type, value: data.products[0]?.id || '' } : { type, value: 'https://' };
+      type === 'none'
+        ? { type }
+        : type === 'collection'
+          ? { type, value: 'new' }
+          : type === 'category'
+            ? { type, value: data.categories[0]?.id || '' }
+            : type === 'product'
+              ? { type, value: data.products[0]?.id || '' }
+              : type === 'sale'
+                ? { type, value: data.sales?.[0]?.id || '' }
+                : { type, value: 'https://' };
     set({ action: a });
   };
 
@@ -152,6 +165,8 @@ export function BannerEditor({ id }: { id?: string }) {
     const e: Record<string, string> = {};
     if (!d.title.uz.trim()) e.title = "Sarlavhani o'zbekcha kiriting";
     if (d.action.type === 'url' && !/^https:\/\/\S+\.\S+/.test(d.action.value)) e.action = 'Havola https:// bilan boshlansin, masalan: https://t.me/kanal';
+    if (d.action.type === 'sale' && !d.action.value) e.action = "Avval «Aksiyalar» bo'limida aksiya qo'shing";
+    if (d.start && d.end && Date.parse(d.end) <= Date.parse(d.start)) e.end = "Tugash vaqti boshlanishidan keyin bo'lsin";
     setErr(e);
     if (Object.keys(e).length) return haptic.error();
     setSaving(true);
@@ -305,12 +320,34 @@ export function BannerEditor({ id }: { id?: string }) {
             <Select title="Mahsulot" value={a.value || null} options={data.products.map((p) => ({ value: p.id, label: p.name.uz, hint: sum(p.price) }))} onChange={(value) => set({ action: { type: 'product', value } })} />
           </Field>
         )}
+        {a.type === 'sale' && (
+          <Field label="Aksiya" hint={data.sales?.length ? 'Banner bosilganda shu aksiya sahifasi ochiladi' : "Hali aksiya yo'q — Boshqaruv → Aksiyalar"}>
+            <Select
+              title="Aksiya"
+              value={a.value || null}
+              options={(data.sales || []).map((s) => ({ value: s.id, label: s.title.uz, hint: s.discount ? `−${s.discount}%` : undefined }))}
+              onChange={(value) => set({ action: { type: 'sale', value } })}
+            />
+          </Field>
+        )}
         {a.type === 'url' && (
           <Field label="Havola" hint="Masalan: https://t.me/kanalingiz yoki https://instagram.com/...">
             <TextInput value={a.value} inputMode="url" maxLength={500} onChange={(value) => set({ action: { type: 'url', value: value.trim() } })} placeholder="https://" />
           </Field>
         )}
         <SwitchRow label="Do'konda ko'rsatish" checked={d.active} onChange={(active) => set({ active })} />
+      </Card>
+
+      <Card title="Ko'rsatish muddati" aside={<span className="adm-muted">Toshkent vaqti</span>}>
+        <p className="adm-note-line">Ixtiyoriy: banner faqat shu oraliqda chiqadi (masalan, bayram kunlari). Bo'sh — doim.</p>
+        <div className="adm-schedule">
+          <Field label="Boshlanishi">
+            <input className="input" type="datetime-local" value={toLocal(d.start)} onChange={(e) => set({ start: fromLocal(e.target.value) })} />
+          </Field>
+          <Field id="end" label="Tugashi" error={err.end}>
+            <input id="end" className="input" type="datetime-local" value={toLocal(d.end)} onChange={(e) => set({ end: fromLocal(e.target.value) })} />
+          </Field>
+        </div>
       </Card>
 
       {existing && (

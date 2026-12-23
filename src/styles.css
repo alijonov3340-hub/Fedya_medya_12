@@ -4579,3 +4579,191 @@ p {
   fill: var(--star);
   stroke: none;
 }
+
+/* ---------------- aksiyalar ---------------- */
+
+.sale-hero {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  min-height: 168px;
+  padding: 20px;
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  text-align: left;
+  isolation: isolate;
+  transition: transform 0.2s ease;
+}
+
+.sale-hero.is-big {
+  min-height: 200px;
+}
+
+button.sale-hero:active {
+  transform: scale(0.985);
+}
+
+.sale-hero--dark {
+  background: radial-gradient(120% 140% at 100% 0%, #5a4a30 0%, #1d1a16 55%, #121110 100%);
+  color: #f6efe2;
+}
+
+.sale-hero--gold {
+  background: linear-gradient(135deg, #f0dcb0 0%, #d2ae6e 46%, #a8844c 100%);
+  color: #1c1812;
+}
+
+.sale-hero--light {
+  background: linear-gradient(135deg, #f5f1ea 0%, #e4dccf 100%);
+  color: #161514;
+}
+
+[data-theme='dark'] .sale-hero--light {
+  background: linear-gradient(135deg, #2d2b28 0%, #1b1a18 100%);
+  color: #f3f0ea;
+}
+
+.sale-hero::before {
+  /* katta foiz belgisi — fon bezagi */
+  content: '%';
+  position: absolute;
+  right: -18px;
+  top: -46px;
+  z-index: -1;
+  font-family: var(--font-display);
+  font-size: 220px;
+  font-weight: 600;
+  line-height: 1;
+  opacity: 0.09;
+}
+
+.sale-hero.has-image {
+  background: #222;
+  color: #fff;
+}
+
+.sale-hero.has-image::before {
+  display: none;
+}
+
+.sale-hero > .img,
+.sale-hero > img,
+.sale-hero > picture {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sale-hero.has-image::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.05) 10%, rgba(0, 0, 0, 0.66) 100%);
+}
+
+.sale-hero-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  max-width: 88%;
+}
+
+.sale-hero-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--sale);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.sale-hero-title {
+  font-family: var(--font-display);
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 1.06;
+  letter-spacing: -0.01em;
+}
+
+.sale-hero.is-big .sale-hero-title {
+  font-size: 31px;
+}
+
+.sale-hero-sub {
+  font-size: 13.5px;
+  line-height: 1.35;
+  opacity: 0.82;
+}
+
+.sale-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.14);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.sale-hero--dark .sale-timer,
+.sale-hero.has-image .sale-timer,
+[data-theme='dark'] .sale-hero--light .sale-timer {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.countdown {
+  display: inline-flex;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.countdown b {
+  font-weight: 800;
+}
+
+.sale-hero-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.sale-grid {
+  margin-top: 16px;
+}
+
+/* mahsulot sahifasi: aksiya vaqti */
+.p-sale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--sale-soft);
+  color: var(--sale);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.p-sale .sale-timer {
+  padding: 0;
+  background: none;
+}
+
+.p-sale > svg:last-child {
+  margin-left: auto;
+}

@@ -16,10 +16,12 @@ import { BannerEditor, BannersPage, PromosPage } from './Content';
 import { ExcelPage } from './Excel';
 import { compact, loadAdmin, loadStats, type Stats, sum, useAdmin } from './data';
 import { Card, EmptyBox, Page, StatusDot } from './kit';
+import { saleState } from '../../shared/sale';
 import { type AdminNav, AdminNavCtx, type AdminPage, useAdminNav } from './nav';
 import { OrderPage, OrdersPage } from './Orders';
 import { ProductEditor, ProductsPage } from './Products';
 import { ReviewsPage } from './Reviews';
+import { SaleEditor, SalesPage } from './Sales';
 import { AdminsPage, BotPage, PaymentsPage, SettingsPage } from './Settings';
 
 type Entry = AdminPage & { key: number };
@@ -47,6 +49,10 @@ function renderPage(p: AdminPage): ReactNode {
       return <BannerEditor id={p.id} />;
     case 'promos':
       return <PromosPage />;
+    case 'sales':
+      return <SalesPage />;
+    case 'sale':
+      return <SaleEditor id={p.id} />;
     case 'settings':
       return <SettingsPage />;
     case 'payments':
@@ -431,6 +437,16 @@ function Dashboard() {
           sub={data.channel ? data.channel.title : 'Ulanmagan'}
           dot={data.channel ? (data.channel.error ? 'warn' : 'ok') : 'off'}
           onClick={() => nav.push({ name: 'channel' })}
+        />
+        <Tile
+          icon="tag"
+          title="Aksiyalar"
+          sub={(() => {
+            const n = (data.sales || []).filter((s) => saleState(s) === 'live').length;
+            return n ? `${n} ta davom etmoqda` : 'Muddatli chegirma';
+          })()}
+          dot={(data.sales || []).some((s) => saleState(s) === 'live') ? 'ok' : undefined}
+          onClick={() => nav.push({ name: 'sales' })}
         />
         <Tile icon="megaphone" title="Bannerlar" sub={`${data.banners.filter((b) => b.active).length} ta faol`} onClick={() => nav.push({ name: 'banners' })} />
         <Tile icon="percent" title="Promo-kodlar" sub={`${data.promos.filter((p) => p.active).length} ta faol`} onClick={() => nav.push({ name: 'promos' })} />

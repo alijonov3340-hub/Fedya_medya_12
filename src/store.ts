@@ -3,6 +3,7 @@
  * Savat va sevimlilar telefonda (localStorage) va Telegram bulutida saqlanadi.
  */
 import { useSyncExternalStore } from 'react';
+import { applySales, liveBanners, nextBoundary } from '../shared/sale';
 import { checkPromo } from '../shared/shop';
 import type { CartLine, CatalogPayload, Color, Lang, Product } from '../shared/types';
 import { ApiError, api } from './lib/api';
@@ -66,8 +67,18 @@ const sanitizeIds = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x) =
 const savedProfile = load<Partial<Profile>>('profile', {});
 const tgName = [tgUser?.first_name, tgUser?.last_name].filter(Boolean).join(' ');
 
+/* Katalog serverdan asl narxlar bilan keladi; aksiya chegirmasi va bannerlar muddati shu telefon vaqtiga qarab qo'llanadi
+   (aksiya boshlanganda/tugaganda sahifani yangilamasdan narx o'zgaradi — `scheduleBoundary`). */
+let rawCatalog = load<CatalogPayload | null>('catalog', null);
+
+function withSales(c: CatalogPayload | null): CatalogPayload | null {
+  if (!c) return c;
+  const now = Date.now();
+  return { ...c, products: applySales(c.products, c.sales, c.categories, now), banners: liveBanners(c.banners, now) };
+}
+
 let state: AppState = {
-  catalog: load<CatalogPayload | null>('catalog', null),
+  catalog: withSales(rawCatalog),
   catalogError: null,
   cart: sanitizeCart(load('cart', [])),
   favs: sanitizeIds(load('favs', [])),
@@ -129,8 +140,10 @@ export function loadCatalog(fresh = false): Promise<void> {
     try {
       const data = await api<CatalogPayload>(`/api/app?r=catalog${fresh ? `&t=${Date.now()}` : ''}`);
       loadedAt = Date.now();
-      setState({ catalog: data, catalogError: null });
+      rawCatalog = data;
+      setState({ catalog: withSales(data), catalogError: null });
       save('catalog', data);
+      scheduleBoundary();
     } catch (e) {
       if (!state.catalog) setState({ catalogError: e instanceof ApiError ? e.code : 'network' });
     } finally {
@@ -139,6 +152,21 @@ export function loadCatalog(fresh = false): Promise<void> {
   })();
   return loading;
 }
+
+let boundaryTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Keyingi aksiya/banner boshlanishi yoki tugashida narxlarni qayta hisoblash */
+function scheduleBoundary() {
+  clearTimeout(boundaryTimer);
+  const next = rawCatalog ? nextBoundary(rawCatalog.sales, rawCatalog.banners) : null;
+  if (next == null) return;
+  // uzoq muddatda ham ishonchli bo'lsin: ko'pi bilan 6 soatdan keyin qayta tekshiriladi
+  boundaryTimer = setTimeout(() => {
+    setState({ catalog: withSales(rawCatalog) });
+    scheduleBoundary();
+  }, Math.min(Math.max(next - Date.now() + 500, 1000), 6 * 3600_000));
+}
+scheduleBoundary();
 
 /** Ilovaga qaytilganda katalogni yangilab qo'yadi (narxlar o'zgargan bo'lishi mumkin). */
 export function refreshCatalogIfStale() {

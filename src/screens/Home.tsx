@@ -13,12 +13,14 @@ import { navigate } from '../lib/router';
 import { haptic, openExternal, openTgLink, tgUser } from '../lib/telegram';
 import { loadCatalog, useStore } from '../store';
 import { CatVisual, catLook, openSearch } from './Catalog';
+import { HomeSales } from './Sale';
 
 export function runBannerAction(b: Banner) {
   const a = b.action;
   if (a.type === 'category') navigate.catalog({ category: a.value });
   else if (a.type === 'collection') navigate.catalog({ collection: a.value });
   else if (a.type === 'product') navigate.push({ name: 'product', id: a.value });
+  else if (a.type === 'sale') navigate.push({ name: 'sale', id: a.value });
   else if (a.type === 'url') (/^https:\/\/t\.me\//.test(a.value) ? openTgLink : openExternal)(a.value);
 }
 
@@ -228,6 +230,7 @@ export function Home() {
             <SectionHead title={t.categories} action={t.see_all} onAction={() => navigate.catalog({})} />
             <Categories />
           </section>
+          <HomeSales />
           {data.fresh.length > 0 && (
             <section className="section">
               <SectionHead title={t.col_new} action={t.see_all} onAction={() => navigate.catalog({ collection: 'new' })} />

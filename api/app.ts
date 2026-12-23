@@ -10,18 +10,20 @@
  *   GET  /api/app?r=reviews&id=…   — mahsulot sharhlari (umumiy baho, taqsimot, ro'yxat; &offset=…)
  *   POST /api/app?r=review         — sharh qoldirish yoki o'zgartirish (faqat yetkazilgan buyurtmadagi mahsulotga)
  *   GET  /sitemap.xml, /robots.txt — qidiruv tizimlari uchun (vercel.json → r=sitemap, r=robots)
+ *   GET  /p/<id>, /s/<id> — ulashish sahifalari (mahsulot / aksiya: Open Graph, JSON-LD) → r=page; /google-feed.xml → r=feed
  *
  * Mijoz ikki xil bo'ladi: Telegram ichida (`Authorization: tma …`) yoki oddiy brauzerda — saytda
  * (`X-Web-Key`: brauzer o'zi yaratgan maxfiy kalit). Saytda faqat naqd to'lov; buyurtma adminlarga botdan keladi.
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { waitUntil } from '@vercel/functions';
+import { saleState } from '../shared/sale.js';
 import { calcTotals, checkPromo, deliveryFee, REGIONS, reviewable } from '../shared/shop.js';
 import type { Lang, Order, OrderItem } from '../shared/types.js';
 import { clientIpHash, type Customer, getTgUser, ownsOrder, requireCustomer, webStartPayload } from './_lib/auth.js';
 import { type Db, getDb, requireDb } from './_lib/db.js';
 import {
-  deleteOrder, getOrder, getProduct, getProducts, getPromo, insertOrder, invalidateCatalogCache, isAdmin, loadSettings, newOrderId,
+  deleteOrder, getOrder, getPricedProducts, getProduct, getPromo, insertOrder, invalidateCatalogCache, isAdmin, loadSettings, newOrderId,
   normCode, paymentToken, publicCatalog, recentOrderCount, recentWebOrders, setOrderStatus, userOrders, usePromo, webOrders,
 } from './_lib/data.js';
 import { afterNewOrder, afterReceipt, confirmReceipt, reportNotReceived } from './_lib/flow.js';
@@ -30,6 +32,7 @@ import { readImage } from './_lib/media.js';
 import { adminTargets, notifyNewReview, refreshAdminMessages } from './_lib/notify.js';
 import { orderReviews, productReviews, saveReview } from './_lib/reviews.js';
 import { createInvoiceLink } from './_lib/pay.js';
+import { googleFeed, sharePage } from './_lib/pages.js';
 import { maybeSetupBot } from './_lib/setup.js';
 import { appUrl, esc, tg } from './_lib/tg.js';
 
@@ -75,7 +78,7 @@ async function buildOrder(d: Db, b: any, c: Customer, s: Settings) {
   const lang: Lang = ['uz', 'ru', 'en'].includes(b?.lang) ? b.lang : 'uz';
   const raw: any[] = Array.isArray(b?.items) ? b.items.slice(0, 50) : [];
   if (!raw.length) throw new HttpError(400, 'empty');
-  const products = await getProducts(d, [...new Set(raw.map((x) => String(x?.id || '')))]);
+  const products = await getPricedProducts(d, [...new Set(raw.map((x) => String(x?.id || '')))]);
   const items: OrderItem[] = [];
   for (const it of raw) {
     const p = products.get(String(it?.id || ''));
@@ -305,7 +308,7 @@ async function promoCheck(req: VercelRequest) {
   const d = await requireDb();
   const b = body(req);
   const raw: any[] = Array.isArray(b.items) ? b.items.slice(0, 50) : [];
-  const products = await getProducts(d, [...new Set(raw.map((x) => String(x?.id || '')))]);
+  const products = await getPricedProducts(d, [...new Set(raw.map((x) => String(x?.id || '')))]);
   const subtotal = raw.reduce((sum, it) => {
     const p = products.get(String(it?.id || ''));
     const qty = Math.max(0, Math.min(99, Math.floor(Number(it?.qty)) || 0));
@@ -355,11 +358,12 @@ async function sitemap(req: VercelRequest, res: VercelResponse) {
     ...data.products.map((p) => {
       const imgs = [...new Set(p.images.map((i) => abs(i.url)).filter(Boolean))].slice(0, 5);
       return (
-        `  <url><loc>${xmlEsc(`${base}/?p=${encodeURIComponent(p.id)}`)}</loc>` +
+        `  <url><loc>${xmlEsc(`${base}/p/${encodeURIComponent(p.id)}`)}</loc>` +
         imgs.map((i) => `<image:image><image:loc>${xmlEsc(i)}</image:loc></image:image>`).join('') +
         `</url>`
       );
     }),
+    ...(data.sales || []).filter((x) => saleState(x) === 'live').map((x) => `  <url><loc>${xmlEsc(`${base}/s/${encodeURIComponent(x.id)}`)}</loc></url>`),
   ];
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
@@ -397,6 +401,8 @@ const routes: Record<string, (req: VercelRequest, res: VercelResponse) => Promis
   media,
   sitemap,
   robots,
+  page: sharePage,
+  feed: googleFeed,
 };
 
 export default handle(async (req, res) => {

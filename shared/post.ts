@@ -38,12 +38,23 @@ function excerpt(s: string, max: number): string {
 }
 
 /** Postning boshlang'ich matni (admin o'zgartirishi mumkin) */
+const SALE_UNTIL: Record<Lang, (d: string) => string> = {
+  uz: (d) => `Aksiya ${d} gacha`,
+  ru: (d) => `Акция до ${d}`,
+  en: (d) => `Sale until ${d}`,
+};
+
 export function postText(p: Product, lang: Lang, rating?: RatingInfo | null): string {
   const lines: string[] = [];
   const badge = p.badge ? BADGE[p.badge] : percentOff(p) ? BADGE.sale : '';
   lines.push(`${badge ? `${badge} ` : ''}*${pick(p.name, lang).replace(/[*~]/g, '')}*`, '');
   const off = percentOff(p);
   lines.push(off ? `💰 ~${formatSum(p.oldPrice!, lang)}~ → *${formatSum(p.price, lang)}* (−${off}%)` : `💰 *${formatSum(p.price, lang)}*`);
+  if (p.sale?.end) {
+    // Toshkent vaqti bo'yicha kun.oy
+    const d = new Date(Date.parse(p.sale.end) + 5 * 3600_000);
+    lines.push(`⏳ ${SALE_UNTIL[lang](`${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}`)}`);
+  }
   const colors = (p.colors || []).map((c) => pick(c.name, lang)).filter(Boolean);
   if (colors.length) lines.push(`🎨 ${T.colors[lang]}: ${colors.join(', ')}`);
   if (p.sizes?.length) lines.push(`📏 ${T.sizes[lang]}: ${p.sizes.join(', ')}`);

@@ -303,13 +303,18 @@ export function ChannelPostSheet({ product, onClose, onPosted }: { product: Prod
   const [shown, setShown] = useState<Product | null>(product);
 
   const rating = (p: Product) => rated?.find((x) => x.id === p.id)?.rating || null;
+  // davom etayotgan aksiya bo'lsa — postda chegirmali narx va tugash sanasi
+  const live = (p: Product): Product => {
+    const r = rated?.find((x) => x.id === p.id);
+    return r?.sale ? { ...p, price: r.price, oldPrice: r.oldPrice, sale: r.sale } : p;
+  };
 
   useEffect(() => {
     if (!product) return;
     setShown(product);
     setLang('uz');
     setImage(0);
-    setText(postText(product, 'uz', rating(product)));
+    setText(postText(live(product), 'uz', rating(product)));
     setEdited(false);
     setErr('');
   }, [product]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -322,7 +327,7 @@ export function ChannelPostSheet({ product, onClose, onPosted }: { product: Prod
     if (!p || l === lang) return;
     if (edited && !(await confirmDialog("Matn shu tilda qaytadan yoziladi, o'zgartirishlaringiz yo'qoladi. Davom etilsinmi?", 'Ha'))) return;
     setLang(l);
-    setText(postText(p, l, rating(p)));
+    setText(postText(live(p), l, rating(p)));
     setEdited(false);
   };
 
@@ -430,7 +435,7 @@ export function ChannelPostSheet({ product, onClose, onPosted }: { product: Prod
                   type="button"
                   className="adm-link"
                   onClick={() => {
-                    setText(postText(p, lang, rating(p)));
+                    setText(postText(live(p), lang, rating(p)));
                     setEdited(false);
                   }}
                 >

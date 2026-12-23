@@ -2,7 +2,7 @@
  * Admin panel uchun ma'lumotlar: server bilan aloqa va umumiy holat (store).
  */
 import { useSyncExternalStore } from 'react';
-import type { Banner, Category, Order, Product, Promo, PublicSettings } from '../../shared/types';
+import type { Banner, Category, Order, Product, Promo, PublicSettings, Sale } from '../../shared/types';
 import { api, ApiError } from '../lib/api';
 import { loadCatalog } from '../store';
 
@@ -31,6 +31,8 @@ export interface AdminData {
   categories: Category[];
   banners: Banner[];
   promos: Promo[];
+  /** aksiyalar (muddatli chegirmalar) */
+  sales?: Sale[];
   settings: StoredSettings;
   payments: PaymentsInfo;
   bot: BotStatus | null;
@@ -165,6 +167,8 @@ const ERRORS: Record<string, string> = {
   file_big: 'Fayl juda katta (3 MB dan oshmasin). Rasmlarni faylga qo\'ymang — faqat havolasini yozing.',
   file_failed: "Faylni Telegram'dan olib bo'lmadi. Botga qayta yuboring.",
   too_many: "Bir martada ko'p mahsulot yuborildi.",
+  sale_dates: "Tugash vaqti boshlanishidan keyin bo'lsin.",
+  sale_products: "Kamida bitta mahsulot yoki bo'lim tanlang.",
   empty: "Saqlanadigan mahsulot yo'q.",
   timeout: "Internet sekin — javob kelmadi. Qayta urinib ko'ring.",
   server: "Serverda xatolik. Birozdan so'ng qayta urinib ko'ring.",

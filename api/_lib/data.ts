@@ -3,9 +3,10 @@
  */
 import crypto from 'node:crypto';
 import { DEFAULT_PRIVATE, DEFAULT_SETTINGS, SEED_BANNERS, SEED_CATEGORIES, seedProducts } from '../../shared/seed.js';
+import { applySales, inWindow, saleProductIds, saleState } from '../../shared/sale.js';
 import { visibleCatalog } from '../../shared/tree.js';
 import type {
-  Banner, CatalogPayload, Category, Order, OrderHistory, OrderStatus, PrivateSettings, Product, Promo, PublicSettings,
+  Banner, CatalogPayload, Category, Order, OrderHistory, OrderStatus, PrivateSettings, Product, Promo, PublicSettings, Sale,
 } from '../../shared/types.js';
 import { type Db, getDb, kvGet, kvSet } from './db.js';
 import { catalogStats } from './reviews.js';
@@ -108,7 +109,7 @@ export async function publicCatalog(force = false): Promise<CatalogPayload> {
     };
   } else {
     const rows = await d.query<{ kind: string; data: any }>(
-      `select kind, data from items where kind in ('product', 'category', 'banner') order by sort, id`,
+      `select kind, data from items where kind in ('product', 'category', 'banner', 'sale') order by sort, id`,
     );
     const [s, st] = await Promise.all([loadSettings(d), catalogStats(d)]);
     const vis = visibleCatalog(
@@ -124,7 +125,13 @@ export async function publicCatalog(force = false): Promise<CatalogPayload> {
     data = {
       v: s.v,
       ...vis,
-      banners: rows.filter((r) => r.kind === 'banner').map((r) => r.data as Banner).filter((b) => b.active !== false),
+      // muddati tugagan bannerlar chiqmaydi; hali boshlanmaganlari — ilova vaqti kelganda o'zi ko'rsatadi
+      banners: rows.filter((r) => r.kind === 'banner').map((r) => r.data as Banner).filter((b) => b.active !== false && inWindow(null, b.end, Date.now())),
+      // davom etayotgan va boshlanadigan aksiyalar (ko'rinadigan mahsuloti borlari); narxni ilova vaqtga qarab hisoblaydi
+      sales: rows
+        .filter((r) => r.kind === 'sale')
+        .map((r) => r.data as Sale)
+        .filter((x) => ['live', 'scheduled'].includes(saleState(x)) && saleProductIds(x, vis.products, vis.categories).size > 0),
       settings: s.pub,
     };
   }
@@ -141,6 +148,22 @@ export async function getProducts(d: Db, ids: string[]): Promise<Map<string, Pro
   if (!ids.length) return new Map();
   const r = await d.query<{ data: Product }>(`select data from items where kind = 'product' and id = any($1::text[])`, [ids]);
   return new Map(r.map((x) => [x.data.id, x.data]));
+}
+
+/** Davom etayotgan chegirmali aksiyalar (buyurtma narxi, bot uchun) */
+export async function liveSales(d: Db, now = Date.now()): Promise<{ sales: Sale[]; categories: Category[] }> {
+  const sales = (await loadItems<Sale>(d, 'sale')).filter((s) => s.discount > 0 && saleState(s, now) === 'live');
+  const categories = sales.some((s) => s.categories.length) ? await loadItems<Category>(d, 'category') : [];
+  return { sales, categories };
+}
+
+/** Mahsulotlar hozirgi narxi bilan (aksiya chegirmasi qo'llangan) — buyurtma shu narxda yoziladi */
+export async function getPricedProducts(d: Db, ids: string[], now = Date.now()): Promise<Map<string, Product>> {
+  const map = await getProducts(d, ids);
+  if (!map.size) return map;
+  const { sales, categories } = await liveSales(d, now);
+  if (!sales.length) return map;
+  return new Map(applySales([...map.values()], sales, categories, now).map((p) => [p.id, p]));
 }
 
 /** bump = false — ko'p yozuvni birdan saqlaganda (Excel): katalog versiyasi oxirida bir marta yangilanadi */

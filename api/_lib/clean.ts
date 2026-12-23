@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import { slug } from '../../shared/shop.js';
 import { buildTree } from '../../shared/tree.js';
-import { ARTS, type Art, type Banner, type BannerAction, CAT_ICONS, type Category, type CatIcon, type Color, type Courier, type Product, type ProductImage, type Promo } from '../../shared/types.js';
+import { ARTS, type Art, type Banner, type BannerAction, CAT_ICONS, type Category, type CatIcon, type Color, type Courier, type Product, type ProductImage, type Promo, type Sale } from '../../shared/types.js';
 import type { StoredSettings } from './data.js';
 import { normCode } from './data.js';
 import { bool, HttpError, int, l10n, str } from './http.js';
@@ -114,6 +114,7 @@ export function cleanBanner(x: any, existing: Banner | null): Banner {
   if (a.type === 'category' && str(a.value, 40)) action = { type: 'category', value: str(a.value, 40) };
   else if (a.type === 'product' && str(a.value, 60)) action = { type: 'product', value: str(a.value, 60) };
   else if (a.type === 'collection' && ['new', 'hit', 'sale'].includes(a.value)) action = { type: 'collection', value: a.value };
+  else if (a.type === 'sale' && str(a.value, 40)) action = { type: 'sale', value: str(a.value, 40) };
   else if (a.type === 'url' && safeUrl(a.value)) action = { type: 'url', value: safeUrl(a.value) };
   const arts = arr(x?.arts)
     .slice(0, 3)
@@ -129,7 +130,43 @@ export function cleanBanner(x: any, existing: Banner | null): Banner {
     theme: ['dark', 'light', 'gold'].includes(x?.theme) ? x.theme : 'dark',
     action,
     active: bool(x?.active, true),
+    start: isoOrNull(x?.start),
+    end: isoOrNull(x?.end),
     sort: int(x?.sort, -1e6, 1e6, existing?.sort ?? 0),
+  };
+}
+
+/** ISO vaqt yoki null (2000–2100 yillar oralig'ida) */
+function isoOrNull(v: unknown): string | null {
+  const t = v ? Date.parse(String(v)) : NaN;
+  return Number.isFinite(t) && t > 946684800000 && t < 4102444800000 ? new Date(t).toISOString() : null;
+}
+
+/** Aksiya: nomi, chegirma 0–90%, mahsulotlar (mavjudlari) va bo'limlar, muddat (tugashi boshlanishidan keyin) */
+export function cleanSale(x: any, existing: Sale | null, products: Set<string>, categories: Set<string>): Sale {
+  const title = l10n(x?.title, 60);
+  if (!title.uz) throw new HttpError(400, 'title');
+  const start = isoOrNull(x?.start);
+  const end = isoOrNull(x?.end);
+  if (start && end && Date.parse(end) <= Date.parse(start)) throw new HttpError(400, 'sale_dates');
+  const ids = [...new Set(arr(x?.products).map((v) => str(v, 60)))].filter((id) => products.has(id)).slice(0, 2000);
+  const cats = [...new Set(arr(x?.categories).map((v) => str(v, 40)))].filter((id) => categories.has(id)).slice(0, 50);
+  if (!ids.length && !cats.length) throw new HttpError(400, 'sale_products');
+  return {
+    id: existing?.id || `${slug(title.uz).slice(0, 30) || 'aksiya'}-${rand(4)}`,
+    title,
+    subtitle: l10n(x?.subtitle, 120),
+    discount: int(x?.discount, 0, 90, 0),
+    products: ids,
+    categories: cats,
+    start,
+    end,
+    theme: ['dark', 'light', 'gold'].includes(x?.theme) ? x.theme : 'gold',
+    image: safeUrl(x?.image) || null,
+    home: bool(x?.home, true),
+    active: bool(x?.active, true),
+    sort: existing?.sort ?? 0,
+    createdAt: existing?.createdAt || new Date().toISOString(),
   };
 }
 

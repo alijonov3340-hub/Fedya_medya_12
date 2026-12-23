@@ -1,6 +1,6 @@
 /**
  * Telegram bot webhook'i.
- *  - /start (va havola orqali: p_<mahsulot>, o_<buyurtma>, adm_<taklif>, w_<saytdagi buyurtma>_<kod>), /orders, /help, /admin, /id
+ *  - /start (va havola orqali: p_<mahsulot>, s_<aksiya>, o_<buyurtma>, adm_<taklif>, w_<saytdagi buyurtma>_<kod>), /orders, /help, /admin, /id
  *  - admin xabaridagi holat tugmalari (callback_query)
  *  - mijoz xabaridagi "Buyurtmani oldim / Olmadim" tugmalari (r:<id>:y|n)
  *  - onlayn to'lov: pre_checkout_query va successful_payment
@@ -12,7 +12,7 @@ import { NEXT_STATUS, pick, STATUS_TEXT } from '../shared/shop.js';
 import type { Lang, Order } from '../shared/types.js';
 import { type Db, getDb, kvDel, kvGet, kvSet } from './_lib/db.js';
 import { webLinkOk } from './_lib/auth.js';
-import { type AdminEntry, dbAdmins, getOrder, isAdmin, linkWebOrder, loadSettings, setOrderPaid, setOrderStatus } from './_lib/data.js';
+import { type AdminEntry, dbAdmins, getOrder, getPricedProducts, isAdmin, linkWebOrder, loadSettings, setOrderPaid, setOrderStatus } from './_lib/data.js';
 import { afterNewOrder, afterReceipt, afterStatus, confirmReceipt, reportNotReceived } from './_lib/flow.js';
 import { absImage } from './_lib/pay.js';
 import { body, HttpError } from './_lib/http.js';
@@ -59,6 +59,9 @@ const TXT = {
     en: 'Tap the button to see your orders and their status 👇',
   },
   notFound: { uz: 'Mahsulot topilmadi.', ru: 'Товар не найден.', en: 'Product not found.' },
+  sale: { uz: 'Aksiya', ru: 'Акция', en: 'Sale' },
+  saleText: { uz: "🔥 Aksiya! Chegirmali mahsulotlarni ko'rish uchun tugmani bosing 👇", ru: '🔥 Акция! Нажмите кнопку, чтобы посмотреть товары со скидкой 👇', en: '🔥 Sale! Tap the button to see the discounted products 👇' },
+  saleOpen: { uz: "🔥 Aksiyani ko'rish", ru: '🔥 Смотреть акцию', en: '🔥 See the sale' },
   payFail: {
     uz: "Buyurtma o'zgargan yoki bekor qilingan. Ilovani qayta oching.",
     ru: 'Заказ изменился или отменён. Откройте приложение заново.',
@@ -165,11 +168,13 @@ async function onMessage(msg: Msg, req: VercelRequest) {
 
   if (cmd === '/start' && payload.startsWith('p_') && d) {
     const id = payload.slice(2);
-    const r = await d.query<{ data: any }>(`select data from items where kind = 'product' and id = $1`, [id]);
-    const p = r[0]?.data;
+    // hozirgi narx — aksiya davom etayotgan bo'lsa, chegirmali
+    const p = (await getPricedProducts(d, [id])).get(id);
     if (!p || p.active === false) return reply(chat.id, pick(TXT.notFound, lang), [[{ text: pick(TXT.open, lang), ...web() }]]);
-    const price = `${p.price.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} ${lang === 'ru' ? 'сум' : lang === 'en' ? 'UZS' : "so'm"}`;
-    const caption = `<b>${esc(pick(p.name, lang))}</b>\n${esc(price)}\n\n${esc(pick(p.description, lang)).slice(0, 700)}`;
+    const money = (n: number) => `${n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} ${lang === 'ru' ? 'сум' : lang === 'en' ? 'UZS' : "so'm"}`;
+    const price = p.oldPrice && p.oldPrice > p.price ? `<s>${esc(money(p.oldPrice))}</s> <b>${esc(money(p.price))}</b>` : esc(money(p.price));
+    const sale = p.sale ? `\n🔥 ${pick(TXT.sale, lang)} −${p.sale.discount}%` : '';
+    const caption = `<b>${esc(pick(p.name, lang))}</b>\n${price}${sale}\n\n${esc(pick(p.description, lang)).slice(0, 700)}`;
     const kb = { inline_keyboard: [[{ text: pick(TXT.view, lang), ...web(`?p=${encodeURIComponent(id)}`) }]] };
     const photo = absImage(p.images?.[0]?.url, url);
     if (isHttps(photo)) {
@@ -181,6 +186,10 @@ async function onMessage(msg: Msg, req: VercelRequest) {
       }
     }
     return tg('sendMessage', { chat_id: chat.id, text: caption, parse_mode: 'HTML', reply_markup: kb });
+  }
+
+  if (cmd === '/start' && /^s_[\w-]{1,60}$/.test(payload)) {
+    return reply(chat.id, pick(TXT.saleText, lang), [[{ text: pick(TXT.saleOpen, lang), ...web(`?s=${encodeURIComponent(payload.slice(2))}`) }]]);
   }
 
   if ((cmd === '/start' && payload.startsWith('o_')) || cmd === '/orders' || (cmd === '/start' && payload === 'orders')) {

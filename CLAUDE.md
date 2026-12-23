@@ -15,17 +15,19 @@ premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
   mahsulot sahifasi (rasmlar, rang/o'lcham, o'lchamlar jadvali, ulashish, baho va sharhlar), sevimlilar, savat, promo-kod,
   buyurtma formasi (Buxoro viloyati, Peshku tumani — kuryer; boshqa viloyatlar va Toshkent shahri — pochta), to'lov: naqd yoki onlayn (Telegram Payments → Click/Payme),
   "Mening buyurtmalarim" va buyurtma holati, yetkazib beruvchi ma'lumoti (qo'ng'iroq tugmasi bilan),
-  "Buyurtmani oldim / Olmadim" tasdig'i (ilovada va bot tugmalarida), yetkazilgan buyurtmadagi mahsulotlarga baho (1–5 ★) va sharh.
+  "Buyurtmani oldim / Olmadim" tasdig'i (ilovada va bot tugmalarida), yetkazilgan buyurtmadagi mahsulotlarga baho (1–5 ★) va sharh,
+  aksiyalar (bosh sahifa kartasi, qolgan vaqt hisoblagichi, aksiya sahifasi).
 - **Sayt (Telegram'siz):** o'sha ilova oddiy brauzerda ham ishlaydi — buyurtma faqat naqd. Mijoz brauzer kaliti bilan tanilgan
   (`X-Web-Key`, localStorage `am:wk`; bazada faqat xeshi `order.web`, `userId = 0`). Chek adminlarga botda ("🌐 sayt").
   Mijoz "Chekni Telegram'da olish" → `/start w_<id>_<kod>` (kod = HMAC(bot tokeni, buyurtma ID)) — buyurtma uning Telegram'iga
   ulanadi, chek va holat xabarlari botda keladi. Cheklov: brauzerdan 5, IP dan 10, jami 60 buyurtma/soat (`api/app.ts` → `WEB_LIMIT`).
   SEO: `index.html` (title, description, Open Graph, `public/og.jpg`), mahsulot sahifasi sarlavhasi, `/sitemap.xml` va `/robots.txt`
-  (`vercel.json` rewrites → `api/app?r=sitemap|robots`).
+  (`vercel.json` rewrites → `api/app?r=sitemap|robots`), mahsulot/aksiya ulashish sahifalari `/p/<id>`, `/s/<id>` va
+  Google Merchant lentasi `/google-feed.xml` (pastda "Ulashish sahifalari").
 - **Admin panel (ilova ichida):** statistika va 7 kunlik grafik, buyurtmalar (holat o'zgartirish → mijozga bot xabari,
   to'langanini belgilash, ichki izoh, yetkazib beruvchi — ism/telefon/izoh, "Muammoli" filtri va "Hal qilindi"),
   mahsulotlar (rasm yuklash, narx/chegirma, o'lcham va rang — ixtiyoriy), bo'limlar daraxti, sharhlar (javob — mijozga botdan,
-  yashirish, o'chirish), bannerlar, promo-kodlar, Telegram kanal (mahsulotni bir tugma bilan kanalga joylash),
+  yashirish, o'chirish), aksiyalar (muddatli chegirma), bannerlar (ixtiyoriy muddat bilan), promo-kodlar, Telegram kanal (mahsulotni bir tugma bilan kanalga joylash),
   do'kon sozlamalari va yetkazish narxlari, to'lov tokeni, adminlar (taklif havolasi), bot holati,
   Excel (mahsulotlarni faylga yuklab olish — fayl botga keladi; jadvaldan ko'plab qo'shish/yangilash, avval ko'rib chiqish).
   Kirish: Profil → "Boshqaruv paneli", yoki botga `/admin`, yoki `?admin=1`. Faqat adminlarga ko'rinadi.
@@ -33,6 +35,7 @@ premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
   Yangi buyurtma adminlarga Telegram xabar bo'lib keladi, holat o'zgarsa mijozga xabar boradi.
   Mijoz tugmalari: `r:<id>:y` (oldim) / `r:<id>:n` (olmadim) — admin tekshiruvidan oldin, faqat buyurtma egasi uchun.
   `/start w_<id>_<kod>` — saytdagi buyurtmani Telegram'ga ulash (bir marta, boshqa hisobga qayta ulanmaydi).
+  `/start p_<id>` — mahsulot kartasi (aksiya bo'lsa chegirmali narx), `/start s_<id>` — aksiyani ochish tugmasi.
   Admin Excel/CSV fayl yuborsa — "📥 Ko'rib chiqish va yuklash" tugmasi (mahsulotlarni ko'plab yuklash).
 - **SMS yo'q:** egasi SMS yuborishni xohlamadi — Eskiz.uz integratsiyasi qo'shilib, keyin olib tashlangan
   (bazadagi qoldiqlar `db.ts` → schema 2 da tozalanadi). Mijozga xabarlar faqat Telegram bot orqali.
@@ -136,6 +139,29 @@ ro'yxat boshiga (mijoz oxirgi guruhni birinchi yuboradi — fayl tartibi saqlana
 Bot: admin .xlsx/.csv yuborsa (`document`, ≤ 3 MB) — `kv` → `import:files` (oxirgi 10 ta, kalit `k`) va tugma `/?admin=1&ax=<k>`;
 sahifa POST `excel.file {k}` (Telegram `getFile` → base64) bilan faylni oladi. `.xls` — eski format haqida javob.
 Bir faylda 2000 qatorgacha (`MAX_IMPORT_ROWS`).
+
+## Aksiyalar (muddatli chegirmalar)
+`shared/sale.ts` (`saleState` live|scheduled|ended|off, `saleProductIds` — mahsulotlar + bo'limlar ichi, `salePrice` — 10 000 dan
+katta narx 100 so'mgacha yaxlitlanadi, `applySales` — eng katta chegirma, teng bo'lsa ertaroq tugaydigani; `oldPrice` = max(o'z
+eski narxi, asl narx); `Product.sale {id, discount, end}`), `liveBanners`, `nextBoundary`), turi `Sale` (`items` kind `sale`, migratsiya yo'q).
+Katalogda narx **asl holida** keladi, `sales` — davom etayotgan va rejadagi (ko'rinadigan mahsuloti bor) aksiyalar; ilova
+(`src/store.ts` → `withSales`) o'z soati bo'yicha qo'llaydi va boshlanish/tugash paytida (`scheduleBoundary`, ≤ 6 soat) qayta hisoblaydi.
+Server ham shuni qiladi: buyurtma va promo tekshiruvi (`getPricedProducts`), bot `/start p_`, ulashish sahifalari, Google lentasi.
+Bannerda ixtiyoriy `start`/`end` (tugaganlari katalogga kirmaydi, rejadagilari ilovada vaqti kelganda chiqadi) va amal `{type:'sale'}`.
+Admin: `src/admin/Sales.tsx` (ro'yxat, tahrirlash — Toshkent vaqti `+05:00`, mahsulotlarni ko'plab tanlash, butun bo'lim),
+API POST `sale.save {sale}` (`cleanSale`: nom, 0–90%, mavjud mahsulot/bo'limlar, `sale_dates`, `sale_products`), `sale.delete {id}`;
+`?a=catalog` → `sales`. Mijoz: `src/screens/Sale.tsx` (`HomeSales` — bosh sahifa kartasi + mahsulotlar, `SaleScreen`,
+`SaleTimer`/`Countdown`), mahsulot sahifasida `.p-sale` qatori. Havolalar: `/?s=<id>`, `/s/<id>`, `startapp`/`/start s_<id>`.
+Kanal posti chegirmali narx va "Aksiya DD.MM gacha" bilan (`shared/post.ts`).
+
+## Ulashish sahifalari va Google
+`api/_lib/pages.ts`: `/p/<id>` va `/s/<id>` (`vercel.json` rewrites → `api/app?r=page&p|s=`) — ilovaning o'sha `index.html`'i
+(`${appUrl}/index.html`, xotirada 5 daqiqa), lekin `<title>`, description, Open Graph (mahsulot rasmi, `og:type=product`, o'lchamlari
+olib tashlanadi), canonical, `<noscript>` matni va JSON-LD `Product` (aksiya narxi, `priceValidUntil`, mavjudligi, baho) shu
+mahsulotniki. Topilmasa — 404 + oddiy ilova. Ilova (`App.tsx` → `openDeepLink`) yo'ldan mahsulot/aksiyani ochadi; saytdagi
+ulashish havolasi `/p/<id>`. `/google-feed.xml` → `r=feed` — Google Merchant Center lentasi (RSS 2.0, `g:price`, `g:sale_price`,
+`g:sale_price_effective_date`, `g:product_type`). `sitemap.xml` — `/p/<id>` va davom etayotgan `/s/<id>`.
+Lokalda `vite.config.ts` rewrite'larni `:param` bilan ham bajaradi.
 
 ## Bo'limlar daraxti
 `Category.parent` (yuqori bo'lim — `null`), `icon` (`CAT_ICONS` dan), `image`. Mahsulot istalgan darajadagi bo'limga qo'yiladi;

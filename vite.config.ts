@@ -3,8 +3,19 @@ import react from '@vitejs/plugin-react';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFileSync } from 'node:fs';
 
-/** vercel.json dagi oddiy rewrite'lar (masalan /sitemap.xml → /api/app?r=sitemap) lokalda ham ishlasin */
+/** vercel.json dagi rewrite'lar (masalan /sitemap.xml → /api/app?r=sitemap, /p/:id → /api/app?r=page&p=:id) lokalda ham ishlasin */
 const REWRITES: { source: string; destination: string }[] = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')).rewrites || [];
+
+function rewrite(url: string | undefined): string | undefined {
+  const path = url?.split('?')[0] || '';
+  for (const r of REWRITES) {
+    const names: string[] = [];
+    const re = new RegExp('^' + r.source.replace(/[.]/g, '\\.').replace(/:(\w+)/g, (_, n) => (names.push(n), '([^/]+)')) + '$');
+    const m = re.exec(path);
+    if (m) return names.reduce((d, n, i) => d.replace(`:${n}`, encodeURIComponent(decodeURIComponent(m[i + 1]))), r.destination);
+  }
+  return undefined;
+}
 
 /**
  * Lokal ishga tushirish (`npm run dev`): /api/* so'rovlarini Vercel funksiyalari kabi bajaradi.
@@ -30,8 +41,8 @@ function localApi(): Plugin {
     })());
 
   const handler = (server: ViteDevServer) => async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
-    const rw = REWRITES.find((r) => r.source === req.url?.split('?')[0]);
-    if (rw) req.url = rw.destination;
+    const rw = rewrite(req.url);
+    if (rw) req.url = rw;
     if (!req.url?.startsWith('/api/')) return next();
     const url = new URL(req.url, 'http://localhost');
     const name = url.pathname.replace(/^\/api\//, '').replace(/\/$/, '');

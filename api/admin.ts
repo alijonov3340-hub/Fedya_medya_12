@@ -8,9 +8,9 @@ import crypto from 'node:crypto';
 import type { VercelRequest } from '@vercel/node';
 import { waitUntil } from '@vercel/functions';
 import { NEXT_STATUS } from '../shared/shop.js';
-import type { Banner, Category, Order, OrderStatus, Product, Promo } from '../shared/types.js';
+import type { Banner, Category, Order, OrderStatus, Product, Promo, Sale } from '../shared/types.js';
 import { requireAdmin } from './_lib/auth.js';
-import { cleanBanner, cleanCategory, cleanCourier, cleanProduct, cleanPromo, cleanSettings } from './_lib/clean.js';
+import { cleanBanner, cleanCategory, cleanCourier, cleanProduct, cleanPromo, cleanSale, cleanSettings } from './_lib/clean.js';
 import { type Db, kvDel, kvSet, requireDb } from './_lib/db.js';
 import {
   type AdminEntry, bumpCatalog, dbAdmins, deleteItem, getOrder, getProduct, invalidateCatalogCache, listOrders, loadItems, loadSettings,
@@ -160,7 +160,7 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
 
   /* ---------- katalog ---------- */
   catalog: async (_req, d) => {
-    const [products, categories, banners, promos, s, admins, bot, legacy, channel] = await Promise.all([
+    const [products, categories, banners, promos, s, admins, bot, legacy, channel, sales] = await Promise.all([
       loadItems<Product>(d, 'product'),
       loadItems<Category>(d, 'category'),
       loadItems<Banner>(d, 'banner'),
@@ -170,11 +170,12 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
       botInfo(d),
       legacyToken(d),
       getChannel(d),
+      loadItems<Sale>(d, 'sale'),
     ]);
     const token = paymentToken(s.priv);
     return {
       ok: true,
-      products, categories, banners, promos,
+      products, categories, banners, promos, sales,
       settings: s.stored,
       payments: {
         hasToken: !!token,
@@ -289,6 +290,21 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
 
   'banner.delete': async (_req, d, b) => {
     await deleteItem(d, 'banner', str(b.id, 40));
+    return { ok: true };
+  },
+
+  /* ---------- aksiyalar ---------- */
+  'sale.save': async (_req, d, b) => {
+    const [rows, products, categories] = await Promise.all([loadItems<Sale>(d, 'sale'), loadItems<Product>(d, 'product'), loadItems<Category>(d, 'category')]);
+    const existing = rows.find((x) => x.id === b.sale?.id) || null;
+    const x = cleanSale(b.sale, existing, new Set(products.map((p) => p.id)), new Set(categories.map((c) => c.id)));
+    if (!existing) x.sort = await nextSort(d, 'sale');
+    await saveItem(d, 'sale', x.id, x.sort, x);
+    return { ok: true, sale: x };
+  },
+
+  'sale.delete': async (_req, d, b) => {
+    await deleteItem(d, 'sale', str(b.id, 60));
     return { ok: true };
   },
 

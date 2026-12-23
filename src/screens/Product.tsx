@@ -13,6 +13,7 @@ import { productLink, sortSizes, useTree } from '../lib/catalog';
 import { navigate } from '../lib/router';
 import { copyText, haptic, inTelegram, shareViaTelegram, useBackHandler } from '../lib/telegram';
 import { addToCart, lineKey, pushRecent, setLineQty, toast, useStore } from '../store';
+import { SaleTimer } from './Sale';
 
 /** O'lchami yo'q tovar — '' (tanlash shart emas), bitta o'lchamli — o'sha, aks holda mijoz tanlaydi (null) */
 const firstSize = (p: Product): string | null => (!p.sizes.length ? '' : p.sizes.length === 1 ? p.sizes[0] : null);
@@ -174,7 +175,8 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
   const chart = p.sizeChart && p.sizeChart !== 'none' ? SIZE_CHARTS[p.sizeChart] : null;
   const desc = pick(p.description, lang);
   // Telegram ichida — botdagi ilova havolasi, saytda — shu saytdagi mahsulot sahifasi (Telegram'siz ham ochiladi)
-  const webLink = `${location.origin}/?p=${encodeURIComponent(p.id)}`;
+  // /p/<id> — ulashganda (Instagram, WhatsApp, Telegram) havola ko'rinishida mahsulot rasmi va narxi chiqadi
+  const webLink = `${location.origin}/p/${encodeURIComponent(p.id)}`;
   const link = inTelegram ? productLink(s.bot.username, s.bot.mainApp, p.id, webLink) : webLink;
 
   const add = () => {
@@ -273,6 +275,21 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
             </button>
           )}
           <Price price={p.price} old={p.oldPrice} lang={lang} size="lg" />
+          {p.sale && (
+            <button
+              type="button"
+              className="p-sale"
+              onClick={() => {
+                haptic.tap();
+                navigate.push({ name: 'sale', id: p.sale!.id });
+              }}
+            >
+              <Icon name="tag" size={17} />
+              <span>{t.sale_label(p.sale.discount)}</span>
+              {p.sale.end && <SaleTimer sale={{ active: true, start: null, end: p.sale.end }} lang={lang} />}
+              <Icon name="chevron" size={16} />
+            </button>
+          )}
 
           {p.colors.length > 0 && (
             <div className="opt">

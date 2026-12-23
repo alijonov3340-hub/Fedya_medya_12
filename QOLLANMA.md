@@ -131,6 +131,21 @@ Admin panel ilovaning ichida. Uni faqat adminlar ko'radi (siz — asosiy adminsi
      Ilova nechta mahsulot qo'shilishi, qaysilari o'zgarishi va qaysi qatorlarda xato borligini ko'rsatadi.
      **"… ta mahsulotni saqlash"** ni bosmaguningizcha hech narsa o'zgarmaydi.
    - Fayldan qator o'chirsangiz, mahsulot do'kondan o'chmaydi (o'chirish — faqat ilovada).
+9. **Aksiyalar** — muddatli chegirma: belgilangan vaqtda narx o'zi tushadi, tugagach o'zi qaytadi.
+   - Admin panel → **Aksiyalar** → **"Aksiya qo'shish"**. Nomini yozing (masalan «Yangi yil chegirmasi»), chegirmani tanlang
+     (−10% … −50% yoki o'zingiz yozasiz), **muddatini** belgilang: «1 hafta», «1 oy» tugmalari yoki aniq sana va soat
+     (Toshkent vaqti). Boshlanishini bo'sh qoldirsangiz — darhol boshlanadi.
+   - **Mahsulotlar:** **"Mahsulot tanlash"** (qidirib, belgilab) yoki **"Butun bo'lim"** (masalan, butun «Ustki kiyim» —
+     keyin qo'shilgan mahsulotlar ham avtomatik kiradi).
+   - Aksiya vaqtida mijoz eski narxni chizilgan holda, yangi narxni va **"Tugashiga: 2 kun 04:12:33"** hisoblagichini ko'radi.
+     Bosh sahifada aksiya kartasi va mahsulotlari chiqadi. Buyurtma ham, bot ham, Telegram kanal posti ham chegirmali narxni oladi.
+   - Bir mahsulot ikki aksiyada bo'lsa — kattaroq chegirma amal qiladi. **"Chegirmasiz"** tanlasangiz, narx o'zgarmaydi —
+     shunchaki mahsulotlar to'plami bo'ladi (masalan «Bayram sovg'alari»).
+   - Aksiyani to'xtatish — **"Faol"** ni o'chiring yoki aksiyani o'chiring: narxlar darhol qaytadi. Mahsulotning o'z narxiga tegilmaydi.
+   - **Bannerlarga ham muddat** qo'yish mumkin (banner → «Ko'rsatish muddati»), banner bosilganda **aksiya sahifasi** ochilsin
+     desangiz — «Bosilganda» → **Aksiya**.
+   - Aksiyani reklama qilish: havolasi `https://alif-market-rho.vercel.app/s/<aksiya>` (saytda) yoki
+     `https://t.me/AlifMarketUz_bot?start=s_<aksiya>` (botda). `<aksiya>` — aksiya nomidan hosil bo'lgan qisqa so'z.
 
 ---
 
@@ -190,9 +205,20 @@ Bu havolani Instagram, Facebook, WhatsApp'ga qo'yishingiz yoki xaridorga yuboris
 - Soxta buyurtmalardan himoya: bitta brauzerdan soatiga 5 ta, bitta internet manzildan 10 ta,
   saytdan jami soatiga 60 tagacha buyurtma qabul qilinadi.
 
+### Instagram, WhatsApp, Telegram'da mahsulot havolasi
+- Mahsulot sahifasida **ulashish** tugmasi → **"Havolani nusxalash"**. Saytda havola shunday bo'ladi:
+  `https://alif-market-rho.vercel.app/p/<mahsulot>`. Uni Instagram (bio, story'dagi "Havola" stikeri), WhatsApp yoki Facebook'ga
+  qo'ysangiz, havola ostida **mahsulot rasmi, nomi va narxi** chiqadi; bosilsa — shu mahsulot sahifasi ochiladi va xaridor
+  saytdan buyurtma beradi. Aksiya havolasi: `/s/<aksiya>`.
+
 ### Google'da chiqishi
 - Saytga Google uchun nom, tavsif va mahsulotlar ro'yxati qo'shilgan
   (**https://alif-market-rho.vercel.app/sitemap.xml**). Havola ulashilganda do'kon rasmi chiqadi.
+- Har mahsulotning o'z sahifasi bor (`/p/<mahsulot>`): Google uchun narx, mavjudligi va baho ham yozilgan —
+  qidiruvda narx va yulduzchalar bilan chiqishi mumkin.
+- **Google Shopping (bepul):** Google Merchant Center'da (merchants.google.com) do'kon qo'shib, «Mahsulotlar» →
+  «Lenta qo'shish» → «Rejalashtirilgan yuklab olish» ga `https://alif-market-rho.vercel.app/google-feed.xml` ni yozsangiz,
+  mahsulotlaringiz Google'ning «Xaridlar» bo'limida chiqadi (narx va chegirmalar o'zi yangilanadi).
 - Google yangi saytni odatda **bir necha kundan bir necha haftagacha** topadi. Tezlashtirish uchun:
   1. Sayt havolasini Instagram profilingizga, Telegram kanalingizga va boshqa sahifalaringizga qo'ying.
   2. (Ixtiyoriy) **Google Search Console** (search.google.com/search-console) → **"URL prefiksi"** →

@@ -54,6 +54,8 @@ export interface Product {
   rating?: RatingInfo | null;
   /** nechta buyurtmada olingan (faqat katalogda, bekor qilinmagan buyurtmalar) */
   orders?: number;
+  /** davom etayotgan aksiya (faqat hisoblangan narxda — shared/sale.ts → applySales; bazada saqlanmaydi) */
+  sale?: { id: string; discount: number; end: string | null } | null;
 }
 
 /** Mahsulot bahosi: o'rtacha (1–5) va sharhlar soni */
@@ -130,6 +132,7 @@ export type BannerAction =
   | { type: 'category'; value: string }
   | { type: 'product'; value: string }
   | { type: 'collection'; value: 'new' | 'hit' | 'sale' }
+  | { type: 'sale'; value: string }
   | { type: 'url'; value: string };
 
 export interface Banner {
@@ -143,7 +146,33 @@ export interface Banner {
   theme: 'dark' | 'light' | 'gold';
   action: BannerAction;
   active: boolean;
+  /** ko'rsatish muddati (ixtiyoriy): shu vaqtdan / shu vaqtgacha */
+  start?: string | null;
+  end?: string | null;
   sort: number;
+}
+
+/** Aksiya: muddatli chegirma (shared/sale.ts) */
+export interface Sale {
+  id: string;
+  title: L10n;
+  subtitle?: L10n;
+  /** chegirma foizi; 0 — narx o'zgarmaydi (faqat mahsulotlar to'plami) */
+  discount: number;
+  /** tanlangan mahsulotlar */
+  products: string[];
+  /** butun bo'limlar (ichki bo'limlari bilan) */
+  categories: string[];
+  /** boshlanishi (bo'sh — darhol) va tugashi (bo'sh — muddatsiz), ISO */
+  start: string | null;
+  end: string | null;
+  theme: 'dark' | 'light' | 'gold';
+  image?: string | null;
+  /** bosh sahifada kartasi va mahsulotlari */
+  home: boolean;
+  active: boolean;
+  sort: number;
+  createdAt: string;
 }
 
 export interface Promo {
@@ -200,6 +229,8 @@ export interface CatalogPayload {
   products: Product[];
   categories: Category[];
   banners: Banner[];
+  /** faol (davom etayotgan yoki boshlanadigan) aksiyalar; narxlar ilovada applySales bilan hisoblanadi */
+  sales?: Sale[];
   settings: PublicSettings;
 }
 

@@ -11,6 +11,7 @@ import { Favorites } from './screens/Favorites';
 import { Home } from './screens/Home';
 import { OrderDetail, Orders } from './screens/Orders';
 import { ProductScreen } from './screens/Product';
+import { SaleScreen } from './screens/Sale';
 import { About, Profile } from './screens/Profile';
 import { Success } from './screens/Success';
 import { getState, refreshCatalogIfStale, type ThemePref, useStore } from './store';
@@ -34,9 +35,14 @@ let booted = false;
 function openDeepLink() {
   const sp = new URLSearchParams(window.location.search);
   const sp2 = startParam;
-  const product = sp.get('p') || (sp2.startsWith('p_') ? sp2.slice(2) : '');
+  // ulashish sahifalari: /p/<mahsulot>, /s/<aksiya> (Google, Instagram, WhatsApp havolalari)
+  const path = /^\/(p|s)\/([^/?#]{1,80})\/?$/.exec(window.location.pathname);
+  const fromPath = (k: 'p' | 's') => (path?.[1] === k ? decodeURIComponent(path[2]) : '');
+  const product = sp.get('p') || fromPath('p') || (sp2.startsWith('p_') ? sp2.slice(2) : '');
+  const sale = sp.get('s') || fromPath('s') || (sp2.startsWith('s_') ? sp2.slice(2) : '');
   const order = sp.get('o') || (sp2.startsWith('o_') ? sp2.slice(2) : '');
   if (product) navigate.push({ name: 'product', id: product });
+  else if (sale) navigate.push({ name: 'sale', id: sale });
   else if (order) navigate.push({ name: 'order', id: order, ...(sp.get('rate') === '1' ? { rate: true } : {}) });
   else if (sp.get('tab') === 'orders' || sp2 === 'orders') navigate.push({ name: 'orders' });
   else if (sp.get('admin') === '1' || sp2 === 'admin')
@@ -59,6 +65,8 @@ function route(e: StackEntry) {
       return <OrderDetail id={e.id} rate={e.rate} />;
     case 'about':
       return <About />;
+    case 'sale':
+      return <SaleScreen id={e.id} />;
     case 'admin':
       return (
         <Suspense fallback={<div className="center-fill"><Spinner size={28} /></div>}>

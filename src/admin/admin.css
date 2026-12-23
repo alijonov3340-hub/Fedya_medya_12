@@ -3088,3 +3088,210 @@
   display: inline;
   margin: 0;
 }
+
+/* ---------------- aksiyalar ---------------- */
+
+.adm-sales {
+  display: grid;
+  gap: 8px;
+}
+
+.adm-sale-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  text-align: left;
+}
+
+.adm-sale-row.is-ended,
+.adm-sale-row.is-off {
+  opacity: 0.62;
+}
+
+.adm-sale-pct {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--sale-soft);
+  color: var(--sale);
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-sale-main {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.adm-sale-main b {
+  overflow: hidden;
+  font-size: 14.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-sale-main small {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.adm-sale-state {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.adm-sale-state.is-ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.adm-sale-state.is-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.adm-sale-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.adm-sale-quick.is-small {
+  margin: 2px 0 0;
+}
+
+.adm-sale-quick button {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.adm-sale-quick.is-small button {
+  height: 32px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.adm-sale-quick button.is-active {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.adm-sale-pct-input {
+  max-width: 140px;
+}
+
+.adm-sale-err {
+  display: block;
+  margin: 0 0 10px;
+}
+
+.adm-sale-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.adm-sale-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 6px 10px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-2);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.adm-sale-cat button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+}
+
+.adm-sale-list {
+  display: grid;
+  gap: 2px;
+  margin-top: 12px;
+}
+
+.adm-sale-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.adm-sale-item-text {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.adm-sale-item-text > b {
+  overflow: hidden;
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-sale-item-text small {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.adm-sale-item-text s {
+  color: var(--text-3);
+}
+
+.adm-sale-all {
+  margin: -2px 0 6px;
+}
+
+.adm-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+}
+
+.adm-check.is-on {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+
+.adm-schedule {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
