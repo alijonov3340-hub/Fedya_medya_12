@@ -1,6 +1,7 @@
 /**
  * Admin panel API. Faqat adminlar (ADMIN_CHAT_ID yoki taklif havolasi orqali qo'shilganlar) uchun.
  *   GET  /api/admin?a=stats | orders | order | catalog | admins | reviews | channel
+ *   POST excel.export {template} (fayl admin chatiga), excel.import {products ≤ 50}, excel.file {k} (botga yuborilgan jadval)
  *   POST /api/admin  { a: 'order.status' | 'order.paid' | 'order.note' | 'product.save' | ... }
  */
 import crypto from 'node:crypto';
@@ -24,6 +25,7 @@ import { deleteReview, getReview, hideReview, listReviews, replyReview, reviewCo
 import { testPaymentToken } from './_lib/pay.js';
 import { botInfo, legacyToken, saveLegacyToken, setupBot } from './_lib/setup.js';
 import { checkChannel, deletePost, getChannel, listPosts, parseChannelRef, postProduct, saveChannel } from './_lib/channel.js';
+import { importProducts, loadImportFile, sendProductsFile } from './_lib/excel.js';
 import { appUrl, botToken, envAdminUsers, isBotToken, tg, tgWith } from './_lib/tg.js';
 
 type OrderX = Order & { adminMsgs?: { chat: string; id: number }[] };
@@ -227,6 +229,11 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
     const posts = await deletePost(d, str(b.id, 20), bool(b.forget, false));
     return { ok: true, posts };
   },
+
+  /* ---------- Excel ---------- */
+  'excel.export': async (req, d, b, me) => ({ ok: true, ...(await sendProductsFile(d, me.id, appUrl(req), bool(b.template, false))) }),
+  'excel.import': async (_req, d, b) => ({ ok: true, ...(await importProducts(d, Array.isArray(b.products) ? b.products : [])) }),
+  'excel.file': async (_req, d, b) => ({ ok: true, ...(await loadImportFile(d, str(b.k, 20))) }),
 
   'product.save': async (_req, d, b) => {
     const existing = b.product?.id ? await getProduct(d, str(b.product.id, 60)) : null;

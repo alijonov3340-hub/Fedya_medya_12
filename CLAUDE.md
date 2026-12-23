@@ -26,12 +26,14 @@ premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
   to'langanini belgilash, ichki izoh, yetkazib beruvchi — ism/telefon/izoh, "Muammoli" filtri va "Hal qilindi"),
   mahsulotlar (rasm yuklash, narx/chegirma, o'lcham va rang — ixtiyoriy), bo'limlar daraxti, sharhlar (javob — mijozga botdan,
   yashirish, o'chirish), bannerlar, promo-kodlar, Telegram kanal (mahsulotni bir tugma bilan kanalga joylash),
-  do'kon sozlamalari va yetkazish narxlari, to'lov tokeni, adminlar (taklif havolasi), bot holati.
+  do'kon sozlamalari va yetkazish narxlari, to'lov tokeni, adminlar (taklif havolasi), bot holati,
+  Excel (mahsulotlarni faylga yuklab olish — fayl botga keladi; jadvaldan ko'plab qo'shish/yangilash, avval ko'rib chiqish).
   Kirish: Profil → "Boshqaruv paneli", yoki botga `/admin`, yoki `?admin=1`. Faqat adminlarga ko'rinadi.
 - **Bot:** `/start` (salomlashish + "Do'konni ochish"), `/orders`, `/help`, `/admin`, `/id` (chat ID); kanalga admin qilinsa yoki admin kanal postini forward qilsa — do'kon kanali ulanadi.
   Yangi buyurtma adminlarga Telegram xabar bo'lib keladi, holat o'zgarsa mijozga xabar boradi.
   Mijoz tugmalari: `r:<id>:y` (oldim) / `r:<id>:n` (olmadim) — admin tekshiruvidan oldin, faqat buyurtma egasi uchun.
   `/start w_<id>_<kod>` — saytdagi buyurtmani Telegram'ga ulash (bir marta, boshqa hisobga qayta ulanmaydi).
+  Admin Excel/CSV fayl yuborsa — "📥 Ko'rib chiqish va yuklash" tugmasi (mahsulotlarni ko'plab yuklash).
 - **SMS yo'q:** egasi SMS yuborishni xohlamadi — Eskiz.uz integratsiyasi qo'shilib, keyin olib tashlangan
   (bazadagi qoldiqlar `db.ts` → schema 2 da tozalanadi). Mijozga xabarlar faqat Telegram bot orqali.
 
@@ -118,6 +120,22 @@ Post: rasm (`sendPhoto` URL bilan; rad etilsa — rasm yuklab fayl qilib; bo'lma
 Admin API: `?a=channel`, POST `channel.connect {chat}`, `channel.disconnect`, `channel.post {product, text, image, lang}`,
 `channel.delete {id, forget?}` (Telegram o'chira olmasa — 409 `post_delete_failed`, `forget` — faqat ro'yxatdan).
 Bot xabaridagi tugma → `/?admin=1&ac=1` (kanal sahifasi).
+
+## Excel (mahsulotlarni ko'plab yuklash)
+`shared/xlsx.ts` (.xlsx yozuvchi, `fflate` bilan zip), `shared/sheet.ts` (ustunlar, yuklab olish varaqlari `productSheets`,
+sarlavhani tanish `headerColumns`/`findProductTable` — uz/ru/en nomlar, `buildPlan` — har qator: `new|update|same|error`, ogohlantirishlar,
+yaratiladigan bo'limlar), `src/admin/sheetRead.ts` (brauzerda .xlsx/.csv o'qish: DOMParser, CSV — `;`/`,`/tab, UTF-8 yoki Windows-1251),
+`src/admin/Excel.tsx` (sahifa: Mahsulotlar → "Excel"), `api/_lib/excel.ts`.
+Qoidalar: ID bor qator — yangilash, bo'sh — yangi; faylda yo'q ustun tegilmaydi, bo'sh katak ixtiyoriy maydonni tozalaydi
+(nomi/bo'limi/narxi bo'sh bo'lsa — eskisi qoladi); fayldan o'chirilgan mahsulot o'chmaydi. Bo'lim: ID, to'liq yo'l (`›`, `>`, `/`),
+nomi (yagona bo'lsa) yoki yo'l oxiri; topilmasa — mavjud eng uzun boshidan qolgani yangi bo'lim (`category.save`, ota oldin).
+O'z rasmlarimiz faylda to'liq havola (`APP_URL`/do'kon manzili) bo'ladi, yuklashda nisbiy yo'lga qaytadi (rasm "o'zgarmagan" bo'lsin).
+Yuklab olish: POST `excel.export {template}` → fayl admin chatiga `sendDocument` (Mini App ichida yuklab olish ishonchsiz;
+403 → 409 `bot_chat`). Saqlash: POST `excel.import {products ≤ 50}` — har biri `cleanProduct`, natija qatorma-qator; yangilari
+ro'yxat boshiga (mijoz oxirgi guruhni birinchi yuboradi — fayl tartibi saqlanadi), `bumpCatalog` bir marta.
+Bot: admin .xlsx/.csv yuborsa (`document`, ≤ 3 MB) — `kv` → `import:files` (oxirgi 10 ta, kalit `k`) va tugma `/?admin=1&ax=<k>`;
+sahifa POST `excel.file {k}` (Telegram `getFile` → base64) bilan faylni oladi. `.xls` — eski format haqida javob.
+Bir faylda 2000 qatorgacha (`MAX_IMPORT_ROWS`).
 
 ## Bo'limlar daraxti
 `Category.parent` (yuqori bo'lim — `null`), `icon` (`CAT_ICONS` dan), `image`. Mahsulot istalgan darajadagi bo'limga qo'yiladi;

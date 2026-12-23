@@ -534,14 +534,14 @@ export function uploadErrorText(e: unknown): string {
  * Fayl tanlash oynasini ochadi.
  * Input sahifada turadi, lekin ko'rinmaydi: display:none emas — ba'zi WebView'lar yashirin inputni ochmaydi.
  */
-export function useFilePicker(onFiles: (files: File[]) => void, multiple = true) {
+export function useFilePicker(onFiles: (files: File[]) => void, multiple = true, accept = 'image/*') {
   const ref = useRef<HTMLInputElement | null>(null);
   const cb = useRef(onFiles);
   cb.current = onFiles;
   useEffect(() => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = 'image/*';
+    input.accept = accept;
     input.multiple = multiple;
     input.tabIndex = -1;
     input.setAttribute('aria-hidden', 'true');
@@ -558,7 +558,7 @@ export function useFilePicker(onFiles: (files: File[]) => void, multiple = true)
       input.removeEventListener('change', onChange);
       input.remove();
     };
-  }, [multiple]);
+  }, [multiple, accept]);
   return () => ref.current?.click();
 }
 

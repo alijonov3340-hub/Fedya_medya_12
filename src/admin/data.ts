@@ -159,6 +159,13 @@ export function refreshShop() {
 
 const ERRORS: Record<string, string> = {
   network: "Internet bilan aloqa yo'q. Qayta urinib ko'ring.",
+  bot_chat: "Bot sizga fayl yubora olmadi. Botga /start yozing va qayta urinib ko'ring.",
+  send_failed: "Faylni Telegram'ga yuborib bo'lmadi. Birozdan so'ng qayta urinib ko'ring.",
+  file_gone: "Fayl topilmadi (eskirgan). Faylni botga qayta yuboring.",
+  file_big: 'Fayl juda katta (3 MB dan oshmasin). Rasmlarni faylga qo\'ymang — faqat havolasini yozing.',
+  file_failed: "Faylni Telegram'dan olib bo'lmadi. Botga qayta yuboring.",
+  too_many: "Bir martada ko'p mahsulot yuborildi.",
+  empty: "Saqlanadigan mahsulot yo'q.",
   timeout: "Internet sekin — javob kelmadi. Qayta urinib ko'ring.",
   server: "Serverda xatolik. Birozdan so'ng qayta urinib ko'ring.",
   auth: "Telegram orqali kirish tasdiqlanmadi. Ilovani bot orqali qayta oching.",

@@ -98,20 +98,26 @@ export function ProductsPage() {
             Bekor
           </button>
         ) : (
-          data.products.length > 1 && (
-            <button
-              type="button"
-              className="adm-link"
-              onClick={() => {
-                setQ('');
-                setCat('all');
-                setSorting(data.products.map((p) => p.id));
-              }}
-            >
-              <Icon name="sort" size={16} />
-              Tartib
+          <span className="adm-head-links">
+            <button type="button" className="adm-link" onClick={() => nav.push({ name: 'excel' })}>
+              <Icon name="layers" size={16} />
+              Excel
             </button>
-          )
+            {data.products.length > 1 && (
+              <button
+                type="button"
+                className="adm-link"
+                onClick={() => {
+                  setQ('');
+                  setCat('all');
+                  setSorting(data.products.map((p) => p.id));
+                }}
+              >
+                <Icon name="sort" size={16} />
+                Tartib
+              </button>
+            )}
+          </span>
         )
       }
       bar={

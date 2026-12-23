@@ -20,6 +20,7 @@ import { adminKeyboard, adminTargets, customerKeyboard, notifyCustomer, refreshA
 import { appUrl, botToken, envAdminChats, esc, isHttps, tg, tgWith, webhookSecret } from './_lib/tg.js';
 import { legacyToken } from './_lib/setup.js';
 import { checkChannel, getChannel, markChannelError, saveChannel } from './_lib/channel.js';
+import { isSheetName, rememberImportFile } from './_lib/excel.js';
 
 type OrderX = Order & { adminMsgs?: { chat: string; id: number }[] };
 type TgChat = { id: number; type: string; title?: string; username?: string };
@@ -31,6 +32,8 @@ type Msg = {
   /** kanal postidan forward qilingan xabar (do'kon kanalini ulash uchun) */
   forward_origin?: { type: string; chat?: TgChat };
   forward_from_chat?: TgChat;
+  /** fayl (admin Excel jadvalini yuborsa — mahsulotlarni yuklash) */
+  document?: { file_id: string; file_name?: string; mime_type?: string; file_size?: number };
   successful_payment?: {
     currency: string;
     total_amount: number;
@@ -153,6 +156,9 @@ async function onMessage(msg: Msg, req: VercelRequest) {
   const fwd = msg.forward_origin?.type === 'channel' ? msg.forward_origin.chat : msg.forward_from_chat?.type === 'channel' ? msg.forward_from_chat : null;
   if (fwd && d && (await isAdmin(from.id))) return connectForwarded(d, chat.id, from.id, fwd, url);
 
+  // admin Excel/CSV jadval yubordi — panelda ko'rib chiqib yuklash tugmasi
+  if (msg.document && d && (await isAdmin(from.id))) return onSheetFile(d, chat.id, from.id, msg.document, url);
+
   if (cmd === '/start' && payload.startsWith('adm_') && d) return claimAdmin(d, msg, payload.slice(4), url);
 
   if (cmd === '/start' && payload.startsWith('w_') && d) return linkFromWeb(d, msg, payload.slice(2), url);
@@ -204,6 +210,21 @@ async function onMessage(msg: Msg, req: VercelRequest) {
   return reply(chat.id, greeting(lang, name, s), [
     [{ text: pick(TXT.open, lang), ...web() }],
     [{ text: pick(TXT.orders, lang), ...web('?tab=orders') }],
+  ]);
+}
+
+async function onSheetFile(d: Db, chat: number, by: number, doc: NonNullable<Msg['document']>, url: string) {
+  const name = doc.file_name || 'fayl';
+  if (/\.xls$/i.test(name)) {
+    return reply(chat, "Bu eski Excel formati (.xls). Excel'da «Saqlash › Boshqa format › Excel kitobi (.xlsx)» qilib, qayta yuboring.");
+  }
+  if (!isSheetName(name)) {
+    return reply(chat, "Mahsulotlarni yuklash uchun Excel (.xlsx) yoki CSV fayl yuboring. Namuna: admin panel → Mahsulotlar → Excel → «Bo'sh shablon».");
+  }
+  if ((doc.file_size || 0) > 3 * 1024 * 1024) return reply(chat, 'Fayl juda katta (3 MB dan ortiq). Rasmlarni fayl ichiga qo\'ymang — faqat havolasini yozing.');
+  const f = await rememberImportFile(d, { fileId: doc.file_id, name, size: doc.file_size || 0, by });
+  return reply(chat, `📥 <b>${esc(name)}</b> qabul qilindi.\n\nTugmani bosing — nechta mahsulot qo'shilishi va yangilanishini ko'rsataman, tasdiqlasangiz yuklanadi.`, [
+    [{ text: "📥 Ko'rib chiqish va yuklash", web_app: { url: `${url}/?admin=1&ax=${f.k}` } }],
   ]);
 }
 

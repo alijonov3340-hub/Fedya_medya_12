@@ -2773,3 +2773,318 @@
   color: var(--sale);
   font-weight: 800;
 }
+
+/* ---------------- Excel ---------------- */
+
+.adm-head-links {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.adm-xl-text {
+  margin: 0 0 12px;
+  color: var(--text-2);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.adm-xl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.adm-xl-rules {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.adm-xl-rules li + li {
+  margin-top: 6px;
+}
+
+.adm-xl-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.adm-xl-file svg {
+  flex: none;
+  color: var(--accent-2);
+}
+
+.adm-xl-file span {
+  display: grid;
+  min-width: 0;
+}
+
+.adm-xl-file b {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-xl-file small {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.adm-xl-sum {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.adm-xl-sum-item {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 12px 4px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.adm-xl-sum-item b {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.adm-xl-sum-item span {
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.adm-xl-sum-item.is-new b {
+  color: var(--ok);
+}
+
+.adm-xl-sum-item.is-update b {
+  color: var(--accent-2);
+}
+
+.adm-xl-sum-item.is-error b {
+  color: var(--sale);
+}
+
+.adm-xl-list {
+  margin: 6px 0 6px;
+  padding-left: 18px;
+}
+
+.adm-xl-filter {
+  margin: 16px 0 10px;
+}
+
+.adm-xl-rows {
+  display: grid;
+  gap: 8px;
+}
+
+.adm-xl-none {
+  padding: 18px 0;
+  text-align: center;
+}
+
+.adm-xl-row {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.adm-xl-row.is-error {
+  box-shadow: inset 3px 0 0 var(--sale), var(--shadow-sm);
+}
+
+.adm-xl-row.is-same {
+  opacity: 0.66;
+}
+
+.adm-xl-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.adm-xl-rowno {
+  flex: none;
+  min-width: 26px;
+  padding: 2px 6px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.adm-xl-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-xl-pill {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.adm-xl-pill.is-new,
+.adm-xl-pill.is-done {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.adm-xl-pill.is-update {
+  background: var(--accent-soft);
+  color: var(--accent-2);
+}
+
+.adm-xl-pill.is-error {
+  background: var(--sale-soft);
+  color: var(--sale);
+}
+
+.adm-xl-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 6px 0 0 34px;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.adm-xl-meta span:first-child {
+  color: var(--text);
+  font-weight: 800;
+}
+
+.adm-xl-meta s {
+  color: var(--text-3);
+}
+
+.adm-xl-cat {
+  color: var(--text-3);
+}
+
+.adm-xl-change,
+.adm-xl-err,
+.adm-xl-warn {
+  margin: 6px 0 0 34px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.adm-xl-change {
+  color: var(--accent-2);
+  font-weight: 700;
+}
+
+.adm-xl-err {
+  color: var(--sale);
+  font-weight: 700;
+}
+
+.adm-xl-warn {
+  color: var(--warn);
+}
+
+.adm-xl-progress {
+  display: grid;
+  gap: 8px;
+  padding: 4px 2px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.adm-xl-bar {
+  overflow: hidden;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.adm-xl-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+
+.adm-xl-result {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 26px 18px 22px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  text-align: center;
+}
+
+.adm-xl-result b {
+  font-size: 18px;
+}
+
+.adm-xl-result p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+
+.adm-xl-result-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.adm-xl-result.is-warn .adm-xl-result-icon {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.adm-xl-retry {
+  margin-top: 10px;
+}
+
+.adm-xl-fails {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.adm-xl-fails .adm-xl-err {
+  display: inline;
+  margin: 0;
+}

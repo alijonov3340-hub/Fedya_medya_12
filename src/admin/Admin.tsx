@@ -13,6 +13,7 @@ import './admin.css';
 import { CategoriesPage } from './Categories';
 import { ChannelPage } from './Channel';
 import { BannerEditor, BannersPage, PromosPage } from './Content';
+import { ExcelPage } from './Excel';
 import { compact, loadAdmin, loadStats, type Stats, sum, useAdmin } from './data';
 import { Card, EmptyBox, Page, StatusDot } from './kit';
 import { type AdminNav, AdminNavCtx, type AdminPage, useAdminNav } from './nav';
@@ -56,6 +57,8 @@ function renderPage(p: AdminPage): ReactNode {
       return <BotPage />;
     case 'channel':
       return <ChannelPage />;
+    case 'excel':
+      return <ExcelPage file={p.file} />;
   }
 }
 
@@ -70,8 +73,9 @@ function kpiParts(n: number): [string, string] {
  * order — bot xabaridagi «Panelda ochish» tugmasidan: shu buyurtma sahifasi darhol ochiladi;
  * reviews — «Sharhlar» tugmasidan (yangi sharh haqida xabar): sharhlar sahifasi.
  * channel — bot xabaridagi «Telegram kanal» tugmasidan (kanal ulanganda): kanal sahifasi.
+ * excel — botga yuborilgan Excel fayl (kalit) yoki '1': Excel sahifasi.
  */
-export default function AdminApp({ order, reviews, channel }: { order?: string; reviews?: boolean; channel?: boolean }) {
+export default function AdminApp({ order, reviews, channel, excel }: { order?: string; reviews?: boolean; channel?: boolean; excel?: string }) {
   const data = useAdmin((s) => s.data);
   const error = useAdmin((s) => s.error);
   const [stack, setStack] = useState<Entry[]>(() => [
@@ -79,6 +83,7 @@ export default function AdminApp({ order, reviews, channel }: { order?: string; 
     ...(order ? [{ name: 'order' as const, id: order, key: ++seq }] : []),
     ...(reviews && !order ? [{ name: 'reviews' as const, key: ++seq }] : []),
     ...(channel && !order && !reviews ? [{ name: 'channel' as const, key: ++seq }] : []),
+    ...(excel && !order && !reviews && !channel ? [{ name: 'excel' as const, ...(excel !== '1' ? { file: excel } : {}), key: ++seq }] : []),
   ]);
   const [leaving, setLeaving] = useState<Entry[]>([]);
   const stackRef = useRef(stack);

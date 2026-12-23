@@ -49,6 +49,18 @@ export function tgUpload<T = any>(method: string, fields: Record<string, string>
   return tgCall<T>(botToken(), method, form, 20000);
 }
 
+/** Botga yuborilgan faylni yuklab olish (getFile → file_path); Bot API 20 MB gacha beradi. */
+export async function tgDownload(fileId: string, maxBytes: number): Promise<Uint8Array> {
+  const f = await tg<{ file_path?: string; file_size?: number }>('getFile', { file_id: fileId });
+  if (!f.file_path) throw new TgError('getFile', 400, 'no file_path');
+  if (f.file_size && f.file_size > maxBytes) throw new TgError('getFile', 413, 'file too big');
+  const res = await fetch(`${apiBase()}/file/bot${botToken()}/${f.file_path}`, { signal: AbortSignal.timeout(15000) });
+  if (!res.ok) throw new TgError('file', res.status, 'download failed');
+  const buf = new Uint8Array(await res.arrayBuffer());
+  if (buf.length > maxBytes) throw new TgError('file', 413, 'file too big');
+  return buf;
+}
+
 async function tgCall<T>(token: string, method: string, body: Record<string, unknown> | FormData, timeout = 9000): Promise<T> {
   if (!token) throw new TgError(method, 0, 'BOT_TOKEN is not set');
   const form = body instanceof FormData;

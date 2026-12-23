@@ -143,13 +143,14 @@ export async function getProducts(d: Db, ids: string[]): Promise<Map<string, Pro
   return new Map(r.map((x) => [x.data.id, x.data]));
 }
 
-export async function saveItem(d: Db, kind: string, id: string, sort: number, data: unknown) {
+/** bump = false — ko'p yozuvni birdan saqlaganda (Excel): katalog versiyasi oxirida bir marta yangilanadi */
+export async function saveItem(d: Db, kind: string, id: string, sort: number, data: unknown, bump = true) {
   await d.query(
     `insert into items (kind, id, sort, data, updated_at) values ($1, $2, $3, $4::jsonb, now())
      on conflict (kind, id) do update set sort = excluded.sort, data = excluded.data, updated_at = now()`,
     [kind, id, sort, JSON.stringify(data)],
   );
-  await bumpCatalog(d);
+  if (bump) await bumpCatalog(d);
 }
 
 export async function deleteItem(d: Db, kind: string, id: string) {

@@ -118,6 +118,19 @@ Admin panel ilovaning ichida. Uni faqat adminlar ko'radi (siz — asosiy adminsi
    - *Joylangan postlar* ro'yxatida 🗗 — kanalda ko'rish, 🗑 — kanaldan o'chirish. Telegram eski postni o'chirishga ruxsat
      bermasa, uni kanalda qo'lda o'chirasiz.
    - Bot kanaldan chiqarilsa yoki ruxsati olinsa, bot sizga ogohlantirish yuboradi.
+8. **Excel orqali yuklash** — ko'p mahsulotni birdan qo'shish yoki narxlarni o'zgartirish.
+   - **Mahsulotlar** → yuqoridagi **Excel** → **"Mahsulotlarni yuklab olish"**. Bot sizga Excel fayl yuboradi: har qator — bitta
+     mahsulot (nomi, bo'limi, narxi, o'lchamlari, ranglari, rasm havolalari...). Yangi do'kon uchun **"Bo'sh shablon"** ni oling.
+   - Faylni Excel yoki Google Sheets'da oching: narxlarni o'zgartiring, pastiga yangi mahsulotlar yozing.
+     **ID** ustuniga tegmang — u mahsulotni taniydi. Yangi mahsulotda ID bo'sh qoladi.
+   - Bo'lim — to'liq yo'li bilan: `Kiyim › Erkaklar kiyimi › Futbolkalar` (ro'yxati faylning «Bo'limlar» varag'ida).
+     Yo'q bo'lim yozsangiz (masalan `Elektronika › Telefonlar`), u o'zi yaratiladi.
+   - Ranglar vergul bilan: `Qora, Oq, Bej`. Ro'yxatda yo'q rang — kodi bilan: `Mint #9fe2bf`.
+     Rasmlar — `https://` bilan boshlanadigan rasm havolasi; rasmni keyin ilovada ham qo'shish mumkin.
+   - Tayyor faylni **botga yuboring** → **"📥 Ko'rib chiqish va yuklash"** tugmasi chiqadi (yoki Excel sahifasida **"Fayl tanlash"**).
+     Ilova nechta mahsulot qo'shilishi, qaysilari o'zgarishi va qaysi qatorlarda xato borligini ko'rsatadi.
+     **"… ta mahsulotni saqlash"** ni bosmaguningizcha hech narsa o'zgarmaydi.
+   - Fayldan qator o'chirsangiz, mahsulot do'kondan o'chmaydi (o'chirish — faqat ilovada).
 
 ---
 
