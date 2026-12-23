@@ -92,7 +92,7 @@ function productMeta(p: Product, data: CatalogPayload, base: string): Meta {
   return {
     title: `${name} — ${price} | ${shop}`,
     description: clip(`${name}: ${price}${old}. ${desc ? desc + ' ' : ''}${s.phone ? `Tel: ${s.phone}. ` : ''}Telegram yoki saytda buyurtma bering.`, 300),
-    image: images[0] || `${base}/og.jpg`,
+    image: images[0] || `${base}/og-v2.jpg`,
     url,
     type: 'product',
     jsonLd: {
@@ -137,7 +137,7 @@ export async function sharePage(req: VercelRequest, res: VercelResponse) {
       meta = {
         title,
         description: clip(`${oneLine(pick(s.subtitle, 'uz') || '')} ${items.length} ta mahsulot.${end} ${items.slice(0, 6).map((p) => pick(p.name, 'uz')).join(', ')}`.trim(), 300),
-        image: abs(s.image || items.find((p) => p.images[0])?.images[0]?.url, base) || `${base}/og.jpg`,
+        image: abs(s.image || items.find((p) => p.images[0])?.images[0]?.url, base) || `${base}/og-v2.jpg`,
         url: `${base}/s/${encodeURIComponent(s.id)}`,
         type: 'website',
         body: `<h1>${esc(pick(s.title, 'uz'))}</h1><ul>${items.slice(0, 30).map((p) => `<li><a href="/p/${esc(encodeURIComponent(p.id))}">${esc(pick(p.name, 'uz'))} — ${esc(formatSum(p.price, 'uz'))}</a></li>`).join('')}</ul>`,
@@ -198,7 +198,7 @@ export async function googleFeed(req: VercelRequest, res: VercelResponse) {
   res.setHeader('CDN-Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=86400');
   res.status(200).send(
     `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel>` +
-      `<title>${xml(shop)}</title><link>${xml(base + '/')}</link><description>${xml(shop)} — onlayn do'kon</description>\n` +
+      `<title>${xml(shop)}</title><link>${xml(base + '/')}</link><description>${xml(shop)} — onlayn bozor</description>\n` +
       items.join('\n') +
       `\n</channel></rss>\n`,
   );

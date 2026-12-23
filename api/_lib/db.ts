@@ -8,6 +8,7 @@ import {
   DEFAULT_PRIVATE,
   DEFAULT_SETTINGS,
   LEGACY_CATEGORIES,
+  LEGACY_SHOP_TEXT,
   PHOTO_BANNERS,
   PRODUCT_PHOTOS,
   PRODUCT_PHOTOS_V1,
@@ -16,6 +17,7 @@ import {
   SEED_CATEGORIES,
   SEED_PROMOS,
   seedProducts,
+  SHOP_TEXT,
 } from '../../shared/seed.js';
 import { HttpError } from './http.js';
 
@@ -44,7 +46,7 @@ function create(): Db | null {
   };
 }
 
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 
 const DDL = [
   `create table if not exists kv (
@@ -106,7 +108,26 @@ const DDL = [
   `create index if not exists reviews_product_idx on reviews (product_id, created_at desc)`,
   `create index if not exists reviews_order_idx on reviews (order_id)`,
   `create index if not exists reviews_created_idx on reviews (created_at desc)`,
+  // 10: do'kon — ommaviy bozor: eski "Erkaklar kiyimlari do'koni" shiori va tavsifi yangisiga (faqat egasi o'zgartirmagan bo'lsa)
+  shopTextSql(),
 ];
+
+/**
+ * Shior va tavsif (schema 10), bir marta: belgi — kv 'upgrade:shop-text'. Sozlamalardagi shior/tavsifning o'zbekchasi
+ * hali eski namunadagidek (LEGACY_SHOP_TEXT) turgan bo'lsa — uch tildagisi ham yangisiga (SHOP_TEXT) almashadi.
+ * Egasi o'zi yozgan matnga tegilmaydi. Yangi bazada seed() yangisini o'zi yozadi.
+ */
+function shopTextSql() {
+  const lit = (v: string) => `'${v.replace(/'/g, "''")}'`;
+  const j = (v: unknown) => `${lit(JSON.stringify(v))}::jsonb`;
+  return `with flag as (
+     insert into kv (key, value) values ('upgrade:shop-text', 'true'::jsonb) on conflict do nothing returning 1)
+   update kv set value = value
+       || case when value->'tagline'->>'uz' = ${lit(LEGACY_SHOP_TEXT.tagline.uz)} then jsonb_build_object('tagline', ${j(SHOP_TEXT.tagline)}) else '{}'::jsonb end
+       || case when value->'about'->>'uz' = ${lit(LEGACY_SHOP_TEXT.about.uz)} then jsonb_build_object('about', ${j(SHOP_TEXT.about)}) else '{}'::jsonb end,
+     updated_at = now()
+   where key = 'settings' and exists (select 1 from flag)`;
+}
 
 /**
  * Rasmli bannerlarni (PHOTO_BANNERS) faqat bir marta qo'shadi: belgi — kv 'upgrade:photo-banners'.

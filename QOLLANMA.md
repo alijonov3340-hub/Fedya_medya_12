@@ -53,7 +53,9 @@ Admin panel ilovaning ichida. Uni faqat adminlar ko'radi (siz — asosiy adminsi
 - Yoki botga `/admin` deb yozing va tugmani bosing.
 
 **Birinchi qilinadigan ishlar:**
-1. **Sozlamalar** — telefon raqam, ish vaqti, manzil, Instagram/Telegram, yetkazib berish narxlari
+1. **Sozlamalar** — do'kon shiori (hozir: "Hamma narsa bor onlayn bozor" — bot salomlashuvida, bot tavsifida va ilova
+   tepasida chiqadi; o'zgartirsangiz, bot tavsifi ham o'zi yangilanadi), "Do'kon haqida" matni,
+   telefon raqam, ish vaqti, manzil, Instagram/Telegram, yetkazib berish narxlari
    (Peshku tumani bo'ylab — kuryer va viloyatlarga — pochta: "Kelishiladi", "Belgilangan" summa yoki "Bepul"),
    katta xaridda bepul yetkazish. Oxirida **Saqlash**.
 2. **Mahsulotlar** — do'konda namuna uchun 18 ta mahsulot bor. Ularni o'zingiznikiga almashtiring:

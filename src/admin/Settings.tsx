@@ -92,7 +92,7 @@ export function SettingsPage() {
           <TextInput value={s.shopName} maxLength={60} onChange={(shopName) => set({ shopName })} />
         </Field>
         <Field label="Qisqa tavsif" hint="Nom ostida chiqadi">
-          <L10nInput value={s.tagline} onChange={(tagline) => set({ tagline })} maxLength={80} placeholder="Erkaklar kiyimlari do'koni" />
+          <L10nInput value={s.tagline} onChange={(tagline) => set({ tagline })} maxLength={80} placeholder="Hamma narsa bor onlayn bozor" />
         </Field>
         <Field label="Do'kon haqida">
           <L10nInput value={s.about} onChange={(about) => set({ about })} multiline rows={3} maxLength={800} placeholder="Do'kon haqida bir necha gap" />

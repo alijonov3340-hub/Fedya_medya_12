@@ -94,28 +94,30 @@ const TXT = {
 
 function greeting(lang: Lang, name: string, s: Awaited<ReturnType<typeof loadSettings>> | null) {
   const shop = s?.stored.shopName || 'Alif Market';
-  const tag = s ? pick(s.stored.tagline, lang) : '';
+  // shior oxiridagi nuqta/undov olib tashlanadi — gap ichida keladi
+  const tag = s ? pick(s.stored.tagline, lang).trim().replace(/[.!]+$/, '') : '';
   const city = s?.stored.delivery.city.enabled !== false;
   const region = s?.stored.delivery.region.enabled !== false;
   const online = !!s?.pub.payments.online;
   const L = {
     uz: {
       hi: `Assalomu alaykum, ${name}! 👋`,
-      intro: `<b>${esc(shop)}</b>${tag ? ` — ${esc(tag)}` : ''}ga xush kelibsiz.`,
+      // shior har xil bo'lishi mumkin — "...ga" qo'shimchasi faqat do'kon nomiga qo'yiladi
+      intro: tag ? `<b>${esc(shop)}</b> — ${esc(tag)}. Xush kelibsiz!` : `<b>${esc(shop)}</b>ga xush kelibsiz!`,
       d: [city && "🚚 Peshku tumani bo'ylab kuryer orqali yetkazib berish", region && '📮 Viloyatlarga pochta orqali'],
       p: online ? `💳 ${esc(s?.pub.payments.onlineLabel || 'Click / Payme')} yoki naqd to'lov` : "💵 To'lov — mahsulotni qabul qilganda",
       end: "Do'konni ochish uchun pastdagi tugmani bosing 👇",
     },
     ru: {
       hi: `Здравствуйте, ${name}! 👋`,
-      intro: `Добро пожаловать в <b>${esc(shop)}</b>${tag ? ` — ${esc(tag)}` : ''}.`,
+      intro: tag ? `<b>${esc(shop)}</b> — ${esc(tag)}. Добро пожаловать!` : `Добро пожаловать в <b>${esc(shop)}</b>!`,
       d: [city && '🚚 Доставка курьером по Пешкунскому району', region && '📮 В регионы — почтой'],
       p: online ? `💳 Оплата ${esc(s?.pub.payments.onlineLabel || 'Click / Payme')} или наличными` : '💵 Оплата при получении',
       end: 'Нажмите кнопку ниже, чтобы открыть магазин 👇',
     },
     en: {
       hi: `Hello, ${name}! 👋`,
-      intro: `Welcome to <b>${esc(shop)}</b>${tag ? ` — ${esc(tag)}` : ''}.`,
+      intro: tag ? `<b>${esc(shop)}</b> — ${esc(tag)}. Welcome!` : `Welcome to <b>${esc(shop)}</b>!`,
       d: [city && '🚚 Courier delivery in Peshku district', region && '📮 Regions — by post'],
       p: online ? `💳 Pay with ${esc(s?.pub.payments.onlineLabel || 'Click / Payme')} or cash` : '💵 Pay on delivery',
       end: 'Tap the button below to open the store 👇',

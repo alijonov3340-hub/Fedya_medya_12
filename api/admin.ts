@@ -23,7 +23,7 @@ import { blobEnabled, decodeImage, storeImage } from './_lib/media.js';
 import { notifyReviewReply, refreshAdminMessages } from './_lib/notify.js';
 import { deleteReview, getReview, hideReview, listReviews, replyReview, reviewCounts, type ReviewFilter } from './_lib/reviews.js';
 import { testPaymentToken } from './_lib/pay.js';
-import { botInfo, legacyToken, saveLegacyToken, setupBot } from './_lib/setup.js';
+import { botInfo, legacyToken, saveLegacyToken, setBotDescriptions, setupBot } from './_lib/setup.js';
 import { checkChannel, deletePost, getChannel, listPosts, parseChannelRef, postProduct, saveChannel } from './_lib/channel.js';
 import { importProducts, loadImportFile, sendProductsFile } from './_lib/excel.js';
 import { appUrl, botToken, envAdminUsers, isBotToken, tg, tgWith } from './_lib/tg.js';
@@ -357,9 +357,14 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
       priv.paymentToken = token;
     }
     if (!next.payments.cash && !(paymentToken(priv) && priv.onlineEnabled)) next.payments.cash = true;
+    // bot profilidagi tavsifda: do'kon nomi, shiori, yetkazish va to'lov — o'zgarsa, tavsif ham yangilanadi
+    const sig = (x: typeof next, p: typeof priv) =>
+      JSON.stringify([x.shopName, ...(['uz', 'ru', 'en'] as const).map((l) => x.tagline?.[l] || ''), x.delivery.city.enabled, x.delivery.region.enabled, !!paymentToken(p) && p.onlineEnabled !== false]);
+    const describe = sig(next, priv) !== sig(s.stored, s.priv);
     await kvSet(d, 'settings', next);
     await kvSet(d, 'private', priv);
     await bumpCatalog(d);
+    if (describe && botToken()) waitUntil(setBotDescriptions(d).catch((e) => console.warn('bot description', e)));
     return { ok: true, settings: next };
   },
 

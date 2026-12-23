@@ -7,10 +7,11 @@ import type { VercelRequest } from '@vercel/node';
 import { type Db, getDb, kvDel, kvGet, kvSet } from './db.js';
 import { type BotState, loadSettings } from './data.js';
 import { appUrl, botToken, oldBotToken, tg, tgUpload, tgWith, webhookSecret } from './tg.js';
+import { SHOP_TEXT } from '../../shared/seed.js';
 import { pick } from '../../shared/shop.js';
 import { connectEnvChannel } from './channel.js';
 
-const SETUP_VERSION = 6; // 6: webhook my_chat_member ham oladi (bot kanalga admin qilinganini bilish uchun)
+const SETUP_VERSION = 7; // 6: webhook my_chat_member ham oladi (bot kanalga admin qilinganini bilish uchun); 7: tavsif — ommaviy bozor
 /** Botga qo'yiladigan do'kon rasmi (public/brand). Almashsa — nomini ham o'zgartiring (-v2). */
 const AVATAR = { tag: 'v1', path: '/brand/bot-avatar-v1.jpg' };
 let checkedThisInstance = false;
@@ -102,26 +103,7 @@ export async function setupBot(d: Db | null, url: string, force: boolean) {
       });
     }
     steps.push('Buyruqlar: /start, /orders, /help');
-    const tag = (l: 'uz' | 'ru' | 'en') => (s ? pick(s.tagline, l) : '');
-    const desc: Record<string, [string, string]> = {
-      '': [
-        `${shop} — ${tag('uz') || "erkaklar kiyimlari do'koni"}. Onlayn buyurtma va yetkazib berish.`,
-        `${shop} — ${tag('uz') || "erkaklar kiyimlari do'koni"}.\n\n🛍 Katalog, qulay qidiruv va filtrlar\n🚚 Peshku tumani bo'ylab kuryer, viloyatlarga pochta\n💳 Onlayn yoki naqd to'lov\n\n«Start» ni bosing va do'konni oching!`,
-      ],
-      ru: [
-        `${shop} — ${tag('ru') || 'магазин мужской одежды'}. Онлайн-заказ и доставка.`,
-        `${shop} — ${tag('ru') || 'магазин мужской одежды'}.\n\n🛍 Каталог, удобный поиск и фильтры\n🚚 Курьером по Пешкунскому району, в регионы — почтой\n💳 Онлайн-оплата или наличными\n\nНажмите «Старт» и откройте магазин!`,
-      ],
-      en: [
-        `${shop} — ${tag('en') || 'menswear store'}. Order online with delivery.`,
-        `${shop} — ${tag('en') || 'menswear store'}.\n\n🛍 Catalog with search and filters\n🚚 Courier in Peshku district, regions by post\n💳 Pay online or cash\n\nTap “Start” to open the store!`,
-      ],
-    };
-    for (const [lang, [short, long]] of Object.entries(desc)) {
-      const lc = lang ? { language_code: lang } : {};
-      await tg('setMyShortDescription', { short_description: short.slice(0, 120), ...lc }).catch(() => {});
-      await tg('setMyDescription', { description: long.slice(0, 512), ...lc }).catch(() => {});
-    }
+    await setBotDescriptions(d);
     steps.push('Bot tavsifi (uz/ru/en)');
     const avatar = await setAvatar(url, me.id, st.avatar, steps);
     const lt = (await legacyToken(d)).token;
@@ -150,6 +132,54 @@ export async function setupBot(d: Db | null, url: string, force: boolean) {
     const error = (e as Error).message;
     if (d) await kvSet(d, 'bot', { ...st, tryAt: Date.now(), error });
     return { ok: false, steps, error, force };
+  }
+}
+
+/**
+ * Bot profilidagi tavsif (uz/ru/en): do'kon nomi, shiori, yetkazish va to'lov usullari sozlamalardan.
+ * Bot sozlanganda va admin panelda do'kon nomi, shiori yoki to'lov o'zgarganda yangilanadi.
+ */
+export async function setBotDescriptions(d: Db | null) {
+  const s = d ? await loadSettings(d) : null;
+  const shop = s?.stored.shopName || 'Alif Market';
+  const tag = (l: 'uz' | 'ru' | 'en') => (s ? pick(s.stored.tagline, l).trim().replace(/[.!]+$/, '') : '') || pick(SHOP_TEXT.tagline, l);
+  const online = !!s?.pub.payments.online;
+  const city = s?.stored.delivery.city.enabled !== false;
+  const region = s?.stored.delivery.region.enabled !== false;
+  const lines = {
+    uz: {
+      short: 'Onlayn buyurtma va yetkazib berish.',
+      cat: "🛍 Ko'p turdagi mahsulotlar, qulay qidiruv va filtrlar",
+      del: [city && "Peshku tumani bo'ylab kuryer", region && 'viloyatlarga pochta'].filter(Boolean).join(', '),
+      pay: online ? "💳 Onlayn yoki naqd to'lov" : "💵 To'lov — mahsulotni qabul qilganda",
+      go: '«Start» ni bosing va do\'konni oching!',
+    },
+    ru: {
+      short: 'Онлайн-заказ и доставка.',
+      cat: '🛍 Множество товаров, удобный поиск и фильтры',
+      del: [city && 'курьером по Пешкунскому району', region && 'в регионы — почтой'].filter(Boolean).join(', '),
+      pay: online ? '💳 Онлайн-оплата или наличными' : '💵 Оплата при получении',
+      go: 'Нажмите «Старт» и откройте магазин!',
+    },
+    en: {
+      short: 'Order online with delivery.',
+      cat: '🛍 Lots of products, easy search and filters',
+      del: [city && 'courier in Peshku district', region && 'regions by post'].filter(Boolean).join(', '),
+      pay: online ? '💳 Pay online or cash' : '💵 Pay on delivery',
+      go: 'Tap “Start” to open the store!',
+    },
+  };
+  const desc: Record<string, [string, string]> = {};
+  for (const l of ['uz', 'ru', 'en'] as const) {
+    const x = lines[l];
+    const body = [x.cat, x.del && `🚚 ${x.del.charAt(0).toUpperCase()}${x.del.slice(1)}`, x.pay].filter(Boolean).join('\n');
+    desc[l === 'uz' ? '' : l] = [`${shop} — ${tag(l)}. ${x.short}`, `${shop} — ${tag(l)}.\n\n${body}\n\n${x.go}`];
+  }
+  desc.uz = desc[''];
+  for (const [lang, [short, long]] of Object.entries(desc)) {
+    const lc = lang ? { language_code: lang } : {};
+    await tg('setMyShortDescription', { short_description: short.slice(0, 120), ...lc }).catch(() => {});
+    await tg('setMyDescription', { description: long.slice(0, 512), ...lc }).catch(() => {});
   }
 }
 

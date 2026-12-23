@@ -623,15 +623,31 @@ export const SEED_PROMOS: Promo[] = [
   },
 ];
 
-export const DEFAULT_SETTINGS: Omit<PublicSettings, 'bot' | 'payments'> & { payments: { cash: boolean } } = {
-  shopName: 'Alif Market',
+/** Do'kon shiori va tavsifi: ommaviy bozor — hamma turdagi mahsulot */
+export const SHOP_TEXT = {
+  tagline: { uz: 'Hamma narsa bor onlayn bozor', ru: 'Онлайн-рынок, где есть всё', en: 'The online market for everything' },
+  about: {
+    uz: "Elektronika, maishiy texnika, kiyim-kechak, poyabzal, uy-ro'zg'or buyumlari va boshqa ko'plab mahsulotlar — hammasi bir joyda. Har bir buyurtma operator tomonidan tasdiqlanadi.",
+    ru: 'Электроника, бытовая техника, одежда, обувь, товары для дома и многое другое — всё в одном месте. Каждый заказ подтверждается оператором.',
+    en: 'Electronics, appliances, clothing, shoes, home goods and much more — all in one place. Every order is confirmed by an operator.',
+  },
+};
+
+/** Oldingi shior va tavsif ("erkaklar kiyimi do'koni") — schema 10 migratsiyasi solishtiradi: o'zgartirmang */
+export const LEGACY_SHOP_TEXT = {
   tagline: { uz: "Erkaklar kiyimlari do'koni", ru: 'Магазин мужской одежды', en: 'Menswear store' },
-  phone: '+998 93 152 54 65',
   about: {
     uz: "Erkaklar uchun sifatli va zamonaviy kiyimlar. Har bir buyurtma operator tomonidan tasdiqlanadi.",
     ru: 'Качественная и современная мужская одежда. Каждый заказ подтверждается оператором.',
     en: 'Quality, modern menswear. Every order is confirmed by an operator.',
   },
+};
+
+export const DEFAULT_SETTINGS: Omit<PublicSettings, 'bot' | 'payments'> & { payments: { cash: boolean } } = {
+  shopName: 'Alif Market',
+  tagline: SHOP_TEXT.tagline,
+  phone: '+998 93 152 54 65',
+  about: SHOP_TEXT.about,
   hours: { uz: '' },
   address: { uz: '' },
   instagram: '',

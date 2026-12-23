@@ -8,8 +8,10 @@
 Egasi dasturchi emas — tushuntirishlar oddiy, qadamma-qadam bo'lsin. Egasi uchun qo'llanma: `QOLLANMA.md`.
 
 ## Nima bu
-Universal onlayn do'kon (Telegram Mini App) — Uzum Market kabi bo'limlar daraxti (hozircha mahsulotlar erkaklar kiyimi),
-premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
+Ommaviy onlayn bozor (Telegram Mini App) — hamma turdagi mahsulot sotiladi (faqat kiyim emas!), Uzum Market kabi bo'limlar
+daraxti (namuna mahsulotlar hozircha kiyim-poyabzal), premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
+Shior: "Hamma narsa bor onlayn bozor" (`shared/seed.ts` → `SHOP_TEXT`; egasi admin panel → Sozlamalar'da o'zgartiradi).
+Matnlarda do'konni "erkaklar kiyimi do'koni" deb yozmang.
 - **Mijoz qismi:** bosh sahifa (bannerlar, kategoriyalar, yangi/xit/aksiya), katalog (bo'limlar ro'yxati → bo'lim →
   ichki bo'lim, chiplar, yo'l "Kiyim › Erkaklar kiyimi"), qidiruv (bo'lim nomi bo'yicha ham), filtr va saralash,
   mahsulot sahifasi (rasmlar, rang/o'lcham, o'lchamlar jadvali, ulashish, baho va sharhlar), sevimlilar, savat, promo-kod,
@@ -21,7 +23,7 @@ premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
   (`X-Web-Key`, localStorage `am:wk`; bazada faqat xeshi `order.web`, `userId = 0`). Chek adminlarga botda ("🌐 sayt").
   Mijoz "Chekni Telegram'da olish" → `/start w_<id>_<kod>` (kod = HMAC(bot tokeni, buyurtma ID)) — buyurtma uning Telegram'iga
   ulanadi, chek va holat xabarlari botda keladi. Cheklov: brauzerdan 5, IP dan 10, jami 60 buyurtma/soat (`api/app.ts` → `WEB_LIMIT`).
-  SEO: `index.html` (title, description, Open Graph, `public/og.jpg`), mahsulot sahifasi sarlavhasi, `/sitemap.xml` va `/robots.txt`
+  SEO: `index.html` (title, description, Open Graph, `public/og-v2.jpg`; eski `og.jpg` ham shu rasm), mahsulot sahifasi sarlavhasi, `/sitemap.xml` va `/robots.txt`
   (`vercel.json` rewrites → `api/app?r=sitemap|robots`), mahsulot/aksiya ulashish sahifalari `/p/<id>`, `/s/<id>` va
   Google Merchant lentasi `/google-feed.xml` (pastda "Ulashish sahifalari").
 - **Admin panel (ilova ichida):** statistika va 7 kunlik grafik, buyurtmalar (holat o'zgartirish → mijozga bot xabari,
@@ -65,14 +67,18 @@ premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
     8: bo'limlar daraxti — `SEED_CATEGORIES` dagi yangi bo'limlar bir marta qo'shiladi (bor id lar ustiga yozilmaydi),
     eski 7 ta kategoriya (`LEGACY_CATEGORIES`, o'zgartirmang) ota bo'limga ulanadi — faqat `parent` i bo'sh bo'lsa,
     nomi faqat uz nomi eskicha qolgan bo'lsa yangilanadi; tartib, yashirish, mahsulotlar tegilmaydi; belgi `kv` → `upgrade:category-tree`;
-    9: `reviews` jadvali — sharhlar),
+    9: `reviews` jadvali — sharhlar;
+    10: shior va "Do'kon haqida" — sozlamalarda o'zbekchasi hali eski namunadagidek (`LEGACY_SHOP_TEXT`, "Erkaklar kiyimlari
+    do'koni") bo'lsa, uch tilda `SHOP_TEXT` ga almashadi; egasi yozgan matnga tegilmaydi; belgi `kv` → `upgrade:shop-text`),
     `tg.ts` (Bot API, webhook secret = sha256("webhook:"+BOT_TOKEN) ning birinchi 48 belgisi),
     `auth.ts` (Telegram foydalanuvchisi yoki saytdagi mijoz, IP xeshi, `w_` havola kodi), `pay.ts`,
     `notify.ts`, `media.ts` (rasmlar Vercel Blob'ga; Blob bo'lmasa yoki 15 s da javob bermasa — bazaga),
     `diag.ts` (rasm yuklash diagnostikasi: soni va oxirgi xatolar, `/api/setup` da ko'rinadi), `setup.ts` (botni avtomatik sozlash),
     `flow.ts` (holat o'zgargach: admin xabarlari va mijoz xabari; yetkazib beruvchi; mijoz tasdig'i).
 - Production'da bot har yangi deploydan keyingi birinchi so'rovda o'zi ulanadi (webhook, "Do'kon" menyu tugmasi,
-  buyruqlar, tavsif). Preview deploylarda bot ulanmaydi. Botning rasmi yo'q bo'lsa, bir marta do'kon belgisi qo'yiladi
+  buyruqlar, tavsif). Preview deploylarda bot ulanmaydi. Bot tavsifi (`setup.ts` → `setBotDescriptions`: nom, shior, yetkazish,
+  to'lov — onlayn to'lov o'chiq bo'lsa "To'lov — mahsulotni qabul qilganda") admin panelda shular o'zgarsa ham yangilanadi.
+  `/start` salomlashuvi: shior bo'lsa "<b>Alif Market</b> — <shior>. Xush kelibsiz!". Botning rasmi yo'q bo'lsa, bir marta do'kon belgisi qo'yiladi
   (`public/brand/bot-avatar-v1.jpg`, Playfair Display + Manrope, OFL; `setMyProfilePhoto`); egasining rasmiga tegilmaydi
   (`kv` → `bot.avatar`: `v1` | `own`).
 - Eski bot (`OLD_BOT_TOKEN` yoki admin panel → Bot → "Eski bot", POST `bot.legacy` {token | remove} — `getMe` bilan
