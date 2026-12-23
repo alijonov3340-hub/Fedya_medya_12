@@ -140,8 +140,8 @@ const ERRORS: Record<string, string> = {
   title: 'Sarlavhani kiriting.',
   category: 'Kategoriyani tanlang.',
   price: "Narxni to'g'ri kiriting.",
-  sizes: "Kamida bitta o'lcham qo'shing.",
-  colors: "Kamida bitta rang qo'shing.",
+  parent: "Ota bo'lim topilmadi. Sahifani yangilang.",
+  parent_loop: "Bo'limni o'zining ichiga ko'chirib bo'lmaydi.",
   code: 'Promo-kod kamida 3 ta belgidan iborat bo\'lsin (harf va raqam).',
   value: "Chegirma miqdorini kiriting.",
   exists: 'Bunday promo-kod allaqachon bor.',
@@ -166,7 +166,10 @@ const ERRORS: Record<string, string> = {
 export function adminError(e: unknown): string {
   const code = e instanceof ApiError ? e.code : 'network';
   if (code === 'in_use' && e instanceof ApiError && e.data?.count) {
-    return `Bu kategoriyada ${e.data.count} ta mahsulot bor. Avval ularni boshqa kategoriyaga o'tkazing.`;
+    return `Bu bo'limda ${e.data.count} ta mahsulot bor. Avval ularni boshqa bo'limga o'tkazing.`;
+  }
+  if (code === 'has_children' && e instanceof ApiError && e.data?.count) {
+    return `Bu bo'lim ichida ${e.data.count} ta bo'lim bor. Avval ularni o'chiring yoki boshqa joyga ko'chiring.`;
   }
   return ERRORS[code] || `Xatolik: ${code}`;
 }

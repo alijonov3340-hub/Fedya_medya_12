@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatSum, pick } from '../../shared/shop';
-import type { Banner, Category, Lang, Product } from '../../shared/types';
+import type { Banner, Lang, Product } from '../../shared/types';
 import { Icon } from '../components/Icons';
 import { Img } from '../components/Media';
 import { ProductArt } from '../components/ProductArt';
@@ -8,13 +8,11 @@ import { ProductGrid, ProductRail } from '../components/ProductCard';
 import { Screen } from '../components/Screen';
 import { Button, Empty, GridSkeleton, SectionHead, Skeleton } from '../components/ui';
 import { useT } from '../i18n';
-import { collection } from '../lib/catalog';
+import { collection, homeCategories, useTree } from '../lib/catalog';
 import { navigate } from '../lib/router';
 import { haptic, openExternal, openTgLink, tgUser } from '../lib/telegram';
 import { loadCatalog, useStore } from '../store';
-import { openSearch } from './Catalog';
-
-const CAT_COLORS = ['#3e5c82', '#5d6443', '#b08457', '#8b8f95', '#6b2333', '#2f5d46', '#d4bf9f', '#6a4a34'];
+import { CatVisual, catLook, openSearch } from './Catalog';
 
 export function runBannerAction(b: Banner) {
   const a = b.action;
@@ -110,14 +108,10 @@ function Banners({ banners }: { banners: Banner[] }) {
   );
 }
 
-function Categories({ categories, products }: { categories: Category[]; products: Product[] }) {
+function Categories() {
   const lang = useStore((s) => s.lang);
-  const counts = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const p of products) m.set(p.category, (m.get(p.category) || 0) + 1);
-    return m;
-  }, [products]);
-  const list = categories.filter((c) => counts.get(c.id));
+  const tree = useTree();
+  const list = useMemo(() => homeCategories(tree), [tree]);
   if (!list.length) return null;
   return (
     <div className="cats">
@@ -131,8 +125,8 @@ function Categories({ categories, products }: { categories: Category[]; products
             navigate.catalog({ category: c.id });
           }}
         >
-          <span className="cat-art">
-            {c.art ? <ProductArt art={c.art} color={CAT_COLORS[i % CAT_COLORS.length]} /> : <span className="cat-emoji">{c.emoji || '🛍️'}</span>}
+          <span className={`cat-art is-${catLook(c, tree).kind}`}>
+            <CatVisual c={c} index={i} tree={tree} />
           </span>
           <span className="cat-name">{pick(c.name, lang)}</span>
         </button>
@@ -232,7 +226,7 @@ export function Home() {
           <Banners banners={catalog.banners} />
           <section className="section">
             <SectionHead title={t.categories} action={t.see_all} onAction={() => navigate.catalog({})} />
-            <Categories categories={catalog.categories} products={catalog.products} />
+            <Categories />
           </section>
           {data.fresh.length > 0 && (
             <section className="section">

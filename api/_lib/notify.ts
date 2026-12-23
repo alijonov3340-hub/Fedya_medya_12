@@ -1,11 +1,17 @@
 /**
  * Telegram xabarlari: adminga buyurtma (holat tugmalari bilan) va mijozga holat haqida xabar.
  */
-import { formatSum, pick, REGIONS, STATUS_EMOJI, STATUS_TEXT } from '../../shared/shop.js';
-import type { Lang, Order, OrderStatus } from '../../shared/types.js';
+import { formatSum, pick, REGIONS, STATUS_EMOJI, STATUS_TEXT, variantText } from '../../shared/shop.js';
+import type { Lang, Order, OrderItem, OrderStatus } from '../../shared/types.js';
 import type { Db } from './db.js';
 import { dbAdmins, patchOrder } from './data.js';
 import { appUrl, envAdminChats, esc, isHttps, tg, TgError } from './tg.js';
+
+/** "Qora · XL · " — rang/o'lcham bo'lmasa bo'sh */
+const variantPrefix = (l: OrderItem, lang: Lang) => {
+  const v = variantText(l.colorName, l.size, lang);
+  return v ? `${v} · ` : '';
+};
 
 type Btn = { text: string; callback_data?: string; url?: string; web_app?: { url: string } };
 type Kb = Btn[][];
@@ -28,7 +34,7 @@ export function adminText(o: Order, shopName: string): string {
       : `🛍 <b>${o.history.length > 1 ? 'Buyurtma' : 'Yangi buyurtma'} #${esc(o.id)}</b>`;
   const lines = o.items.map(
     (l, i) =>
-      `${i + 1}. <b>${esc(pick(l.name, 'uz'))}</b>\n    ${esc(pick(l.colorName, 'uz'))} · ${esc(l.size)} · ${l.qty} × ${formatSum(l.price)} = <b>${formatSum(
+      `${i + 1}. <b>${esc(pick(l.name, 'uz'))}</b>\n    ${esc(variantPrefix(l, 'uz'))}${l.qty} × ${formatSum(l.price)} = <b>${formatSum(
         l.price * l.qty,
       )}</b>`,
   );
@@ -305,7 +311,7 @@ function receipt(o: Order, lang: Lang, withStatus = false): string {
     .slice(0, MAX)
     .map(
       (l, i) =>
-        `${i + 1}. ${esc(pick(l.name, lang))}\n    ${esc(pick(l.colorName, lang))} · ${esc(l.size)} · ${l.qty} × ${formatSum(l.price, lang)} = <b>${formatSum(l.price * l.qty, lang)}</b>`,
+        `${i + 1}. ${esc(pick(l.name, lang))}\n    ${esc(variantPrefix(l, lang))}${l.qty} × ${formatSum(l.price, lang)} = <b>${formatSum(l.price * l.qty, lang)}</b>`,
     );
   if (o.items.length > MAX) lines.push(r.more(o.items.length - MAX));
   const fee = o.deliveryFee == null ? r.operator : o.deliveryFee === 0 ? r.free : formatSum(o.deliveryFee, lang);

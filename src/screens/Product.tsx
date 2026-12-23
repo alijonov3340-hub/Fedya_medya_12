@@ -8,10 +8,13 @@ import { Badges, FavButton, ProductRail } from '../components/ProductCard';
 import { Screen } from '../components/Screen';
 import { Button, Empty, IconButton, OptionList, Price, SectionHead, Sheet, Skeleton, Stepper, TopBar } from '../components/ui';
 import { useT } from '../i18n';
-import { productLink, sortSizes } from '../lib/catalog';
+import { productLink, sortSizes, useTree } from '../lib/catalog';
 import { navigate } from '../lib/router';
 import { copyText, haptic, inTelegram, shareViaTelegram, useBackHandler } from '../lib/telegram';
 import { addToCart, lineKey, pushRecent, setLineQty, toast, useStore } from '../store';
+
+/** O'lchami yo'q tovar — '' (tanlash shart emas), bitta o'lchamli — o'sha, aks holda mijoz tanlaydi (null) */
+const firstSize = (p: Product): string | null => (!p.sizes.length ? '' : p.sizes.length === 1 ? p.sizes[0] : null);
 
 function Gallery({ p, color, onOpen }: { p: Product; color?: string; onOpen: (images: ProductImage[], i: number) => void }) {
   const imgs = imagesFor(p, color);
@@ -33,7 +36,7 @@ function Gallery({ p, color, onOpen }: { p: Product; color?: string; onOpen: (im
           ))
         ) : (
           <div className="gallery-slide is-art">
-            <ArtBox art={p.art || 'tshirt'} color={hex} />
+            <ArtBox art={p.art} color={hex} />
           </div>
         )}
       </div>
@@ -102,7 +105,7 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
   const p = catalog?.products.find((x) => x.id === id);
 
   const [color, setColor] = useState<string | undefined>(initialColor || (p && defaultColor(p)));
-  const [size, setSize] = useState<string | null>(p && p.sizes.length === 1 ? p.sizes[0] : null);
+  const [size, setSize] = useState<string | null>(p ? firstSize(p) : null);
   const [sheet, setSheet] = useState<'size' | 'share' | null>(null);
   const [descOpen, setDescOpen] = useState(false);
   const [shake, setShake] = useState(0);
@@ -114,7 +117,7 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
     if (!p) return;
     pushRecent(p.id);
     if (!color || !p.colors.some((c) => c.id === color)) setColor(defaultColor(p));
-    if (p.sizes.length === 1) setSize(p.sizes[0]);
+    if (p.sizes.length <= 1) setSize(firstSize(p));
   }, [p?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sahifa sarlavhasi va tavsifi — Google qidiruvi va brauzer oynasi uchun
@@ -132,13 +135,20 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
     };
   }, [p?.id, p?.price, lang, shopName]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const tree = useTree();
   const similar = useMemo(() => {
     if (!p || !catalog) return [];
-    return catalog.products
-      .filter((x) => x.id !== p.id && x.category === p.category)
-      .sort((a, b) => Number(b.inStock) - Number(a.inStock) || b.popularity - a.popularity)
-      .slice(0, 10);
-  }, [catalog, p]);
+    const rank = (list: Product[]) =>
+      list.filter((x) => x.id !== p.id).sort((a, b) => Number(b.inStock) - Number(a.inStock) || b.popularity - a.popularity);
+    const own = rank(catalog.products.filter((x) => x.category === p.category));
+    if (own.length >= 4) return own.slice(0, 10);
+    // shu bo'limda kam bo'lsa — ota bo'limdagi boshqa tovarlar ham
+    const up = tree.parentOf(p.category);
+    const scope = up ? tree.subtree(up) : null;
+    const more = scope ? rank(catalog.products.filter((x) => x.category !== p.category && scope.has(x.category))) : [];
+    return [...own, ...more].slice(0, 10);
+  }, [catalog, p, tree]);
+  const crumbs = p ? tree.path(p.category) : [];
 
   if (!p) {
     return (
@@ -159,7 +169,7 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
 
   const s = catalog!.settings;
   const colorObj = p.colors.find((c) => c.id === color) || p.colors[0];
-  const line = size && colorObj ? cart.find((l) => l.id === p.id && l.size === size && l.color === colorObj.id) : undefined;
+  const line = size != null ? cart.find((l) => l.id === p.id && l.size === size && l.color === (colorObj?.id || '')) : undefined;
   const chart = p.sizeChart && p.sizeChart !== 'none' ? SIZE_CHARTS[p.sizeChart] : null;
   const desc = pick(p.description, lang);
   // Telegram ichida — botdagi ilova havolasi, saytda — shu saytdagi mahsulot sahifasi (Telegram'siz ham ochiladi)
@@ -167,14 +177,14 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
   const link = inTelegram ? productLink(s.bot.username, s.bot.mainApp, p.id, webLink) : webLink;
 
   const add = () => {
-    if (!size) {
+    if (size == null) {
       haptic.error();
       setShake((k) => k + 1);
       sizesRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       toast(t.pick_size, { kind: 'error' });
       return;
     }
-    addToCart(p.id, size, colorObj.id, 1);
+    addToCart(p.id, size, colorObj?.id || '', 1);
     haptic.success();
     toast(t.added, { action: { label: t.go_cart, run: () => navigate.tab('cart') } });
   };
@@ -230,6 +240,18 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
         <Gallery p={p} color={colorObj?.id} onOpen={(images, i) => setViewer({ images, i })} />
 
         <div className="pdp-body">
+          {crumbs.length > 0 && (
+            <nav className="crumbs" aria-label={t.categories}>
+              {crumbs.map((c, i) => (
+                <span key={c.id}>
+                  {i > 0 && <Icon name="chevron" size={12} stroke={2.2} />}
+                  <button type="button" onClick={() => navigate.catalog({ category: c.id })}>
+                    {pick(c.name, lang)}
+                  </button>
+                </span>
+              ))}
+            </nav>
+          )}
           <Badges p={p} />
           <h1 className="pdp-name">{pick(p.name, lang)}</h1>
           <Price price={p.price} old={p.oldPrice} lang={lang} size="lg" />
@@ -260,6 +282,7 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
             </div>
           )}
 
+          {p.sizes.length > 0 && (
           <div className="opt" ref={sizesRef}>
             <div className="opt-head">
               <span>
@@ -289,6 +312,7 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
               ))}
             </div>
           </div>
+          )}
 
           {desc && (
             <div className="pdp-desc">

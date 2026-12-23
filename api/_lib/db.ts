@@ -7,6 +7,7 @@ import { neon } from '@neondatabase/serverless';
 import {
   DEFAULT_PRIVATE,
   DEFAULT_SETTINGS,
+  LEGACY_CATEGORIES,
   PHOTO_BANNERS,
   PRODUCT_PHOTOS,
   PRODUCT_PHOTOS_V1,
@@ -43,7 +44,7 @@ function create(): Db | null {
   };
 }
 
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 const DDL = [
   `create table if not exists kv (
@@ -88,6 +89,9 @@ const DDL = [
   productColorPhotosSql(),
   // 7: aniqroq bo'yalgan (-v2) fotolar — bir marta, faqat rasmlari hali schema 6 dagidek turgan namunalarga
   productColorPhotos2Sql(),
+  // 8: bo'limlar daraxti (Uzum kabi) — bir marta: yangi bo'limlar qo'shiladi, eski 7 ta kategoriya daraxtga joylanadi
+  categoryTreeSql(),
+  `create index if not exists items_kind_sort_idx on items (kind, sort, id)`,
 ];
 
 /**
@@ -187,6 +191,37 @@ function productColorPhotos2Sql() {
    where i.kind = 'product' and i.id = n.id and n.images is not null
      and (i.data->'images' = n.old or i.data->'images' = n.old_f)
      and exists (select 1 from flag) and exists (select 1 from kv where key = 'seeded')`;
+}
+
+/**
+ * Bo'limlar daraxti (schema 8), bir marta: belgi — kv 'upgrade:category-tree'.
+ * 1) SEED_CATEGORIES dagi yangi bo'limlar qo'shiladi (shu ID li bo'lim bo'lsa — tegmaydi).
+ * 2) Eski 7 ta kategoriyaga (LEGACY_CATEGORIES) ota bo'lim qo'yiladi — faqat hali ota bo'limi yo'q bo'lsa;
+ *    o'zbekcha nomi o'sha paytdagidek turgan bo'lsa, yangi nom ham qo'yiladi ("Oyoq kiyim" → "Erkaklar poyabzali").
+ * Tartib (sort), yashirin/faol holati va mahsulotlar o'zgarmaydi. Yangi bazada seed() daraxtni o'zi yozadi.
+ */
+function categoryTreeSql() {
+  const lit = (v: string) => `'${v.replace(/'/g, "''")}'`;
+  const fresh = SEED_CATEGORIES.filter((c) => !(c.id in LEGACY_CATEGORIES));
+  const ins = fresh.map((c) => `(${lit(c.id)}, ${Number(c.sort)}, ${lit(JSON.stringify(c))}::jsonb)`).join(',\n       ');
+  const moves = SEED_CATEGORIES.filter((c) => c.id in LEGACY_CATEGORIES && c.parent)
+    .map((c) => `(${lit(c.id)}, ${lit(c.parent!)}, ${lit(LEGACY_CATEGORIES[c.id])}, ${lit(JSON.stringify(c.name))}::jsonb)`)
+    .join(',\n       ');
+  return `with flag as (
+     insert into kv (key, value) values ('upgrade:category-tree', 'true'::jsonb) on conflict do nothing returning 1),
+   ok as (select 1 as x where exists (select 1 from flag) and exists (select 1 from kv where key = 'seeded')),
+   added as (
+     insert into items (kind, id, sort, data)
+     select 'category', v.id, v.sort, v.data from (values ${ins}) as v(id, sort, data)
+     where exists (select 1 from ok)
+     on conflict do nothing returning 1)
+   update items i set
+     data = i.data || jsonb_build_object('parent', m.parent)
+            || case when i.data->'name'->>'uz' = m.old_name then jsonb_build_object('name', m.name) else '{}'::jsonb end,
+     updated_at = now()
+   from (values ${moves}) as m(id, parent, old_name, name)
+   where i.kind = 'category' and i.id = m.id and exists (select 1 from ok)
+     and coalesce(i.data->>'parent', '') = ''`;
 }
 
 async function seed(d: Db) {

@@ -1,8 +1,41 @@
 /**
  * Katalog bilan ishlash: to'plamlar (yangi, xit, chegirma), qidiruv, saralash.
  */
+import { useMemo } from 'react';
+import { buildTree, type Tree } from '../../shared/tree';
 import type { Category, Product } from '../../shared/types';
+import { useStore } from '../store';
 import type { Collection } from './router';
+
+/** Mijozga ko'rinadigan bo'limlar daraxti (katalogdagi bo'limlardan) */
+export function useTree(): Tree {
+  const cats = useStore((s) => s.catalog?.categories);
+  return useMemo(() => buildTree(cats || []), [cats]);
+}
+
+/** Har bir bo'lim ichidagi (ichki bo'limlari bilan) mahsulotlar soni */
+export function subtreeCounts(tree: Tree, products: Product[]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const p of products) for (const c of tree.path(p.category)) m.set(c.id, (m.get(c.id) || 0) + 1);
+  return m;
+}
+
+/**
+ * Bosh sahifadagi bo'limlar qatori: yuqori bo'limlar; ular kam bo'lsa (masalan, faqat Kiyim, Poyabzallar),
+ * ichidagi bo'limlar ochib ko'rsatiladi — mijoz bitta bosishda kerakli joyga tushsin.
+ */
+export function homeCategories(tree: Tree, max = 10): Category[] {
+  let list = tree.children(null);
+  for (let guard = 0; guard < 6; guard++) {
+    // bitta ichki bo'limi bor bo'lim — o'sha ichki bo'lim bilan almashtiriladi (ma'lumot yo'qolmaydi)
+    list = list.flatMap((c) => (tree.children(c.id).length === 1 ? tree.children(c.id) : [c]));
+    if (list.length >= 5) break;
+    const i = list.findIndex((c) => tree.children(c.id).length > 1 && list.length - 1 + tree.children(c.id).length <= max);
+    if (i < 0) break;
+    list = [...list.slice(0, i), ...tree.children(list[i].id), ...list.slice(i + 1)];
+  }
+  return list.slice(0, max);
+}
 
 const DAY = 864e5;
 
@@ -32,11 +65,11 @@ export const norm = (s: string) =>
     .replace(/ё/g, 'е')
     .trim();
 
-export function haystack(p: Product, cats: Map<string, Category>): string {
-  const c = cats.get(p.category);
+export function haystack(p: Product, tree: Tree): string {
   const parts = [
     p.name.uz, p.name.ru, p.name.en,
-    c?.name.uz, c?.name.ru, c?.name.en,
+    // bo'lim va uning ota bo'limlari: "kiyim" so'zi bilan barcha kiyimlar topiladi
+    ...tree.path(p.category).flatMap((c) => [c.name.uz, c.name.ru, c.name.en]),
     ...p.colors.flatMap((x) => [x.name.uz, x.name.ru, x.name.en]),
     p.description.uz, p.description.ru, p.description.en,
   ];

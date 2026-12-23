@@ -7,6 +7,10 @@ import type { L10n, Lang, OrderStatus, Promo, PublicSettings, SizeChartId } from
 export const pick = (t: L10n | undefined | null, lang: Lang): string =>
   !t ? '' : (lang !== 'uz' && t[lang]?.trim()) || t.uz || t.ru || t.en || '';
 
+/** Buyurtma qatorining varianti: "Qora · XL", rangi yoki o'lchami yo'q tovarda — bori, hech biri bo'lmasa — bo'sh */
+export const variantText = (colorName: L10n | undefined | null, size: string | undefined | null, lang: Lang, sep = ' · '): string =>
+  [pick(colorName, lang), size || ''].filter(Boolean).join(sep);
+
 export const CURRENCY: Record<Lang, string> = { uz: "so'm", ru: 'сум', en: 'UZS' };
 
 export function formatSum(n: number, lang: Lang = 'uz'): string {

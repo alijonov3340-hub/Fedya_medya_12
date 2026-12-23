@@ -28,7 +28,8 @@ function CartLineView({ r }: { r: CartRow }) {
           {r.colorObj && (
             <>
               <i style={{ background: r.colorObj.hex }} />
-              {pick(r.colorObj.name, lang)} ·{' '}
+              {pick(r.colorObj.name, lang)}
+              {r.size ? ' · ' : ''}
             </>
           )}
           {r.size}

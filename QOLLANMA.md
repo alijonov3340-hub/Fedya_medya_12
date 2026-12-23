@@ -54,7 +54,7 @@ Admin panel ilovaning ichida. Uni faqat adminlar ko'radi (siz — asosiy adminsi
    (Peshku tumani bo'ylab — kuryer va viloyatlarga — pochta: "Kelishiladi", "Belgilangan" summa yoki "Bepul"),
    katta xaridda bepul yetkazish. Oxirida **Saqlash**.
 2. **Mahsulotlar** — do'konda namuna uchun 18 ta mahsulot bor. Ularni o'zingiznikiga almashtiring:
-   mahsulotni bosing → rasm qo'shing (telefon galereyasidan), nom, narx, o'lchamlar, ranglar → **Saqlash**.
+   mahsulotni bosing → rasm qo'shing (telefon galereyasidan), nom, narx, bo'lim, o'lchamlar va ranglar (kiyim bo'lmasa — bo'sh qoldiring) → **Saqlash**.
    Keraksizini **⋯** → **Yashirish** yoki **O'chirish** qiling. Yangisi uchun — **"Yangi mahsulot"**.
    - *Chegirma:* "Chegirmadan oldingi narx" ga eski narxni yozing — do'konda eski narx chizilgan holda ko'rinadi.
    - *Tugagan mahsulot:* **⋯** → **"Tugadi deb belgilash"**.
@@ -72,7 +72,22 @@ Admin panel ilovaning ichida. Uni faqat adminlar ko'radi (siz — asosiy adminsi
      Rasmlar Pexels saytidan, tijoratda bepul ishlatish mumkin. Bannerni bosib matnini o'zgartirish, o'z rasmingizni qo'yish,
      **"Faol"** tugmasi bilan o'chirib qo'yish yoki strelkalar bilan tartibini almashtirish mumkin.
      O'chirib tashlasangiz, qaytib chiqmaydi.
-4. **Kategoriyalar** — tartibini strelkalar bilan o'zgartirish, yangisini qo'shish.
+4. **Bo'limlar** — Uzum Market kabi daraxt: **Kiyim › Erkaklar kiyimi › Futbolkalar**. Do'konda tayyor 17 ta katta bo'lim
+   (Elektronika, Maishiy texnika, Kiyim, Poyabzallar, Aksessuarlar, Go'zallik, Salomatlik, Uy-ro'zg'or, Qurilish,
+   Avto, Bolalar, Xobbi, Sport, Oziq-ovqat, Maishiy kimyo, Mebel, Uy hayvonlari) va 80 dan ortiq ichki bo'lim bor.
+   - *Mijoz faqat mahsuloti bor bo'limlarni ko'radi.* Bo'sh bo'limlar yashirin turadi — biror bo'limga mahsulot
+     qo'shsangiz, u (va uning ota bo'limlari) o'zi chiqadi. Shuning uchun keraksiz bo'limlarni o'chirish shart emas.
+   - *Mahsulotni bo'limga qo'yish:* Mahsulotlar → mahsulotni bosing → **Bo'lim** → ro'yxatdan tanlang
+     (yuqoridagi qidiruvga "telefon", "idish" kabi so'z yozsangiz, tezroq topiladi) → **Saqlash**.
+   - *Yangi bo'lim:* bo'limni bosing → **"Ichki bo'lim qo'shish"** (masalan, Smartfonlar ichida "Samsung"). Butunlay yangi
+     katta bo'lim uchun pastdagi **"Yuqori bo'lim qo'shish"**.
+   - *Bo'limni boshqa joyga ko'chirish:* bo'limni bosing → **"Qaysi bo'lim ichida"** → yangi ota bo'limni tanlang → **Saqlash**.
+   - *Belgi va rasm:* bo'limni bosing → **Belgi** (tayyor belgilardan biri) yoki **Rasm** (o'z rasmingiz) → **Saqlash**.
+   - *Tartib:* strelkalar bilan (bir xil darajadagi bo'limlar orasida). *Yashirish:* **"Faol"** tugmasini o'chiring —
+     bo'lim ichidagi hamma narsa ham yashirinadi.
+   - *O'chirish:* faqat ichida mahsulot va ichki bo'lim qolmagan bo'limni o'chirish mumkin (avval ularni boshqa joyga ko'chiring).
+   - *O'lcham va rang ixtiyoriy:* telefon, idish, kitob kabi tovarlarda o'lcham va rangni bo'sh qoldiring — mijoz
+     "Savatga qo'shish" ni darhol bosadi.
 5. **Promo-kodlar** — masalan `QISH20` → 20% chegirma. Mijoz kodni savatda kiritadi.
    Muddat, eng kam summa va necha marta ishlatilishini belgilash mumkin.
 

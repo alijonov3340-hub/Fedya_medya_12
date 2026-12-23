@@ -52,9 +52,27 @@ export interface Product {
   createdAt: string;
 }
 
+/** Bo'lim belgisi (chiziqli ikonka, `src/components/CatIcons.tsx`) */
+export const CAT_ICONS = [
+  'phone', 'laptop', 'tablet', 'tv', 'headphones', 'camera', 'game', 'appliance', 'washer', 'kitchen', 'shirt', 'shoe',
+  'cap', 'bag', 'watch', 'glasses', 'gem', 'perfume', 'beauty', 'health', 'pill', 'home', 'sofa', 'lamp', 'bed',
+  'tools', 'drill', 'car', 'baby', 'toy', 'palette', 'book', 'pencil', 'sport', 'bike', 'tent', 'fish', 'food',
+  'coffee', 'candy', 'clean', 'pet', 'gift', 'garden', 'flower', 'basket', 'tag',
+] as const;
+export type CatIcon = (typeof CAT_ICONS)[number];
+
+/**
+ * Kategoriya (bo'lim). Bo'limlar daraxt bo'ladi: `parent` — ota bo'lim (null yoki yo'q — eng yuqori bo'lim).
+ * Mahsulot istalgan bo'limga qo'yiladi; bo'limni ochganda uning ichidagi barcha bo'limlarning mahsulotlari ham chiqadi.
+ */
 export interface Category {
   id: string;
   name: L10n;
+  parent?: string | null;
+  /** bo'lim belgisi (asosan yuqori bo'limlar uchun) */
+  icon?: CatIcon | null;
+  /** yuklangan rasm (bo'lsa — belgi o'rniga) */
+  image?: string | null;
   emoji?: string;
   art?: Art | null;
   sort: number;

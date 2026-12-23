@@ -3,7 +3,8 @@
  */
 import crypto from 'node:crypto';
 import { slug } from '../../shared/shop.js';
-import { ARTS, type Art, type Banner, type BannerAction, type Category, type Color, type Courier, type Product, type ProductImage, type Promo } from '../../shared/types.js';
+import { buildTree } from '../../shared/tree.js';
+import { ARTS, type Art, type Banner, type BannerAction, CAT_ICONS, type Category, type CatIcon, type Color, type Courier, type Product, type ProductImage, type Promo } from '../../shared/types.js';
 import type { StoredSettings } from './data.js';
 import { normCode } from './data.js';
 import { bool, HttpError, int, l10n, str } from './http.js';
@@ -31,8 +32,8 @@ export function cleanProduct(x: any, existing: Product | null, categories: Set<s
   if (price <= 0) throw new HttpError(400, 'price');
   let oldPrice: number | null = x?.oldPrice ? int(x.oldPrice, 0, 1_000_000_000, 0) : null;
   if (!oldPrice || oldPrice <= price) oldPrice = null;
+  // o'lcham va rang ixtiyoriy: kiyim-poyabzal bo'lmagan tovarlarda (telefon, idish...) ular bo'lmaydi
   const sizes = [...new Set(arr(x?.sizes).map((s) => str(s, 16)).filter(Boolean))].slice(0, 30);
-  if (!sizes.length) throw new HttpError(400, 'sizes');
   const seen = new Set<string>();
   const colors: Color[] = arr(x?.colors)
     .slice(0, 24)
@@ -44,7 +45,6 @@ export function cleanProduct(x: any, existing: Product | null, categories: Set<s
       return { id, name: nm, hex: HEX.test(c?.hex) ? String(c.hex).toLowerCase() : '#888888' };
     })
     .filter((c) => c.name.uz);
-  if (!colors.length) throw new HttpError(400, 'colors');
   const images: ProductImage[] = arr(x?.images)
     .slice(0, 12)
     .map((i) => {
@@ -80,12 +80,25 @@ export function cleanProduct(x: any, existing: Product | null, categories: Set<s
   };
 }
 
-export function cleanCategory(x: any, existing: Category | null): Category {
+/**
+ * Bo'lim: ota bo'lim mavjud bo'lishi va o'zi yoki o'zining ichki bo'limi bo'lmasligi kerak (aylanma bog'lanish bo'lmasin).
+ * all — bazadagi barcha bo'limlar.
+ */
+export function cleanCategory(x: any, existing: Category | null, all: Category[]): Category {
   const name = l10n(x?.name, 60);
   if (!name.uz) throw new HttpError(400, 'name');
+  const id = existing?.id || slug(str(x?.id, 30)) || slug(name.uz) || `cat-${rand()}`;
+  let parent: string | null = str(x?.parent, 40) || null;
+  if (parent) {
+    if (!all.some((c) => c.id === parent)) throw new HttpError(400, 'parent');
+    if (existing && buildTree(all).subtree(existing.id).has(parent)) throw new HttpError(400, 'parent_loop');
+  }
   return {
-    id: existing?.id || slug(str(x?.id, 30)) || slug(name.uz) || `cat-${rand()}`,
+    id,
     name,
+    parent,
+    icon: CAT_ICONS.includes(x?.icon) ? (x.icon as CatIcon) : null,
+    image: safeUrl(x?.image) || null,
     emoji: str(x?.emoji, 8),
     art: art(x?.art),
     sort: int(x?.sort, -1e6, 1e6, existing?.sort ?? 0),

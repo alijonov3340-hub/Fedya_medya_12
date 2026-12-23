@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Art, Product, ProductImage } from '../../shared/types';
+import { Icon } from './Icons';
 import { ProductArt } from './ProductArt';
 
 /** Tanlangan rangga mos rasmlar (rangga bog'lanmagan rasmlar ham qo'shiladi). */
@@ -40,7 +41,15 @@ export function Img({ src, tone, alt = '', eager, fit = 'cover' }: { src: string
   );
 }
 
-export function ArtBox({ art, color }: { art: Art; color: string }) {
+/** Chizilgan illyustratsiya; illyustratsiyasi yo'q tovarda (telefon, idish...) — oddiy "rasm yo'q" belgisi */
+export function ArtBox({ art, color }: { art: Art | null | undefined; color: string }) {
+  if (!art) {
+    return (
+      <span className="art art--none">
+        <Icon name="image" size={24} stroke={1.4} />
+      </span>
+    );
+  }
   return (
     <span className="art">
       <ProductArt art={art} color={color} />
@@ -54,10 +63,10 @@ export function ProductMedia({ product, color, full, eager, index = 0 }: { produ
   const img = imgs[index] || imgs[0];
   if (img) return <Img src={full ? img.url : img.thumb || img.url} tone={img.tone} alt={product.name.uz} eager={eager} />;
   const c = product.colors.find((x) => x.id === color) || product.colors[0];
-  return <ArtBox art={product.art || 'tshirt'} color={c?.hex || '#1f2023'} />;
+  return <ArtBox art={product.art} color={c?.hex || '#1f2023'} />;
 }
 
 /** Buyurtmadagi mahsulot uchun kichik rasm */
 export function LineThumb({ image, art, hex }: { image?: string; art?: Art | null; hex: string }) {
-  return <span className="thumb">{image ? <Img src={image} /> : <ArtBox art={art || 'tshirt'} color={hex} />}</span>;
+  return <span className="thumb">{image ? <Img src={image} /> : <ArtBox art={art} color={hex || '#1f2023'} />}</span>;
 }

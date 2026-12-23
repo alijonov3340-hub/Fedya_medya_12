@@ -56,6 +56,9 @@ async function catalog(req: VercelRequest, res: VercelResponse) {
   return data;
 }
 
+/** Rangi yo'q tovar uchun buyurtma qatoridagi "rang" */
+const NO_COLOR = { id: '', name: { uz: '' }, hex: '' };
+
 async function buildOrder(d: Db, b: any, c: Customer, s: Settings) {
   const user = c.user;
   const lang: Lang = ['uz', 'ru', 'en'].includes(b?.lang) ? b.lang : 'uz';
@@ -66,14 +69,16 @@ async function buildOrder(d: Db, b: any, c: Customer, s: Settings) {
   for (const it of raw) {
     const p = products.get(String(it?.id || ''));
     const qty = Math.floor(Number(it?.qty));
-    const color = p?.colors.find((c) => c.id === it?.color);
-    if (!p || p.active === false || !color || !p.sizes.includes(String(it?.size)) || !(qty >= 1 && qty <= 99)) {
+    // rangi/o'lchami yo'q tovarda (telefon, idish...) ular bo'sh satr bo'ladi
+    const color = p?.colors.length ? p.colors.find((c) => c.id === it?.color) : it?.color === '' || it?.color == null ? NO_COLOR : undefined;
+    const sizeOk = p && (p.sizes.length ? p.sizes.includes(String(it?.size)) : !it?.size);
+    if (!p || p.active === false || !color || !sizeOk || !(qty >= 1 && qty <= 99)) {
       throw new HttpError(400, 'item', { id: it?.id });
     }
     if (!p.inStock) throw new HttpError(409, 'out_of_stock', { id: p.id });
-    const img = p.images.find((i) => i.color === color.id) || p.images[0];
+    const img = (color.id && p.images.find((i) => i.color === color.id)) || p.images[0];
     items.push({
-      id: p.id, name: p.name, size: String(it.size), color: color.id, colorName: color.name, colorHex: color.hex,
+      id: p.id, name: p.name, size: p.sizes.length ? String(it.size) : '', color: color.id, colorName: color.name, colorHex: color.hex,
       qty, price: p.price, image: img?.thumb || img?.url, art: p.art ?? null,
     });
   }

@@ -14,6 +14,7 @@ import {
   ArtPicker, Card, EmptyBox, Field, L10nInput, MoneyInput, MoveButtons, moveItem, Page, Segmented, Select, same, SwitchRow, TextInput,
   uploadErrorText, uploadImage, useFilePicker, useLeaveGuard,
 } from './kit';
+import { CategoryField, CategoryPicker, useAdminTree } from './Categories';
 import { useAdminNav } from './nav';
 
 /* =================== ro'yxat =================== */
@@ -27,15 +28,22 @@ export function ProductsPage() {
   const [menu, setMenu] = useState<Product | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const cats = useMemo(() => new Map(data.categories.map((c) => [c.id, c])), [data.categories]);
+  const tree = useAdminTree();
+  const [catPick, setCatPick] = useState(false);
+  const scope = useMemo(() => (cat === 'all' ? null : tree.subtree(cat)), [tree, cat]);
+  const catCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of data.products) for (const c of tree.path(p.category)) m.set(c.id, (m.get(c.id) || 0) + 1);
+    return m;
+  }, [data.products, tree]);
   const byId = useMemo(() => new Map(data.products.map((p) => [p.id, p])), [data.products]);
   const list = useMemo(() => {
     if (sorting) return sorting.map((id) => byId.get(id)!).filter(Boolean);
     const s = q.trim().toLowerCase();
     return data.products.filter(
-      (p) => (cat === 'all' || p.category === cat) && (!s || [p.name.uz, p.name.ru, p.name.en, p.id].some((x) => (x || '').toLowerCase().includes(s))),
+      (p) => (!scope || scope.has(p.category)) && (!s || [p.name.uz, p.name.ru, p.name.en, p.id].some((x) => (x || '').toLowerCase().includes(s))),
     );
-  }, [data.products, q, cat, sorting, byId]);
+  }, [data.products, q, scope, sorting, byId]);
 
   const quick = async (p: Product, patch: Partial<Product>, done: string) => {
     setMenu(null);
@@ -135,17 +143,35 @@ export function ProductsPage() {
             <button type="button" className={`chip ${cat === 'all' ? 'is-active' : ''}`} onClick={() => setCat('all')}>
               Hammasi · {data.products.length}
             </button>
-            {data.categories.map((c) => (
-              <button key={c.id} type="button" className={`chip ${cat === c.id ? 'is-active' : ''}`} onClick={() => setCat(c.id)}>
-                {c.name.uz}
-              </button>
-            ))}
+            <button type="button" className={`chip ${cat !== 'all' ? 'is-active' : ''}`} onClick={() => setCatPick(true)}>
+              {cat !== 'all' && tree.byId.has(cat) ? `${tree.byId.get(cat)!.name.uz} · ${catCounts.get(cat) || 0}` : "Bo'lim bo'yicha"}
+              <Icon name="down" size={16} />
+            </button>
+            {/* tez tanlash: mahsuloti bor yuqori bo'limlar */}
+            {cat === 'all' &&
+              tree
+                .children(null)
+                .filter((c) => catCounts.get(c.id))
+                .map((c) => (
+                  <button key={c.id} type="button" className="chip" onClick={() => setCat(c.id)}>
+                    {c.name.uz} · {catCounts.get(c.id)}
+                  </button>
+                ))}
           </div>
+          <CategoryPicker
+            open={catPick}
+            onClose={() => setCatPick(false)}
+            value={cat === 'all' ? null : cat}
+            onPick={(id) => setCat(id || 'all')}
+            all="Barcha bo'limlar"
+            counts={catCounts}
+            title="Bo'lim bo'yicha"
+          />
         </>
       )}
 
       {!data.categories.length ? (
-        <EmptyBox icon="grid" title="Avval kategoriya yarating" text="Mahsulot qo'shish uchun kamida bitta kategoriya kerak." action={<Button size="md" onClick={() => nav.replace({ name: 'categories' })}>Kategoriyalar</Button>} />
+        <EmptyBox icon="grid" title="Avval bo'lim yarating" text="Mahsulot qo'shish uchun kamida bitta bo'lim kerak." action={<Button size="md" onClick={() => nav.replace({ name: 'categories' })}>Bo'limlar</Button>} />
       ) : !list.length ? (
         <EmptyBox icon="store" title={q ? 'Hech narsa topilmadi' : "Mahsulot yo'q"} text={q ? '' : '«Yangi mahsulot» tugmasini bosing.'} />
       ) : (
@@ -163,7 +189,7 @@ export function ProductsPage() {
                     {p.oldPrice ? <s>{sum(p.oldPrice)}</s> : null}
                   </span>
                   <span className="adm-tags">
-                    <span>{cats.get(p.category)?.name.uz || '—'}</span>
+                    <span>{tree.byId.get(p.category)?.name.uz || '—'}</span>
                     {!p.active && <span className="adm-tag is-off">Yashirin</span>}
                     {!p.inStock && <span className="adm-tag is-warn">Tugagan</span>}
                     {!p.images.length && <span className="adm-tag">Rasmsiz</span>}
@@ -251,10 +277,9 @@ export function ProductEditor({ id }: { id?: string }) {
       const { name, description, category, price, oldPrice, sizes, sizeChart, colors, images, art, badge, inStock, active } = existing;
       return { id: existing.id, name, description, category, price, oldPrice: oldPrice ?? null, sizes, sizeChart: sizeChart || 'none', colors, images, art: art ?? null, badge: badge ?? null, inStock, active };
     }
-    const c = data.categories[0];
     return {
-      name: { uz: '' }, description: { uz: '' }, category: c?.id || '', price: null, oldPrice: null,
-      sizes: [], sizeChart: 'tops', colors: [], images: [], art: c?.art || 'tshirt', badge: 'new', inStock: true, active: true,
+      name: { uz: '' }, description: { uz: '' }, category: '', price: null, oldPrice: null,
+      sizes: [], sizeChart: 'none', colors: [], images: [], art: null, badge: 'new', inStock: true, active: true,
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -311,8 +336,6 @@ export function ProductEditor({ id }: { id?: string }) {
     if (!d.category) e.category = 'Kategoriyani tanlang';
     if (!d.price || d.price <= 0) e.price = 'Narxni kiriting';
     if (d.oldPrice && d.price && d.oldPrice <= d.price) e.oldPrice = 'Eski narx hozirgi narxdan katta bo\'lishi kerak';
-    if (!d.sizes.length) e.sizes = "Kamida bitta o'lcham qo'shing";
-    if (!d.colors.length) e.colors = "Kamida bitta rang qo'shing";
     setErrors(e);
     const first = Object.keys(e)[0];
     if (first) {
@@ -428,15 +451,14 @@ export function ProductEditor({ id }: { id?: string }) {
         <Field id="description" label="Tavsif" hint="Material, o'lcham bo'yicha maslahat va h.k.">
           <L10nInput id="description" value={d.description} onChange={(description) => set({ description })} multiline rows={4} maxLength={2000} placeholder="Mahsulot haqida" />
         </Field>
-        <Field id="category" label="Kategoriya" error={errors.category}>
-          <Select
+        <Field id="category" label="Bo'lim" error={errors.category} hint="Masalan: Elektronika › Smartfonlar va telefonlar">
+          <CategoryField
             id="category"
-            title="Kategoriya"
             value={d.category || null}
-            options={data.categories.map((c) => ({ value: c.id, label: c.name.uz, hint: c.active ? undefined : 'yashirin' }))}
             onChange={(category) => {
+              if (!category) return;
               const c = data.categories.find((x) => x.id === category);
-              set({ category, ...(!existing && !d.images.length && c?.art ? { art: c.art } : {}) });
+              set({ category, ...(!existing && !d.images.length ? { art: c?.art || null } : {}) });
             }}
           />
         </Field>
@@ -457,7 +479,8 @@ export function ProductEditor({ id }: { id?: string }) {
         </Field>
       </Card>
 
-      <Card title="O'lchamlar">
+      <Card title="O'lchamlar" aside={<span className="adm-muted">ixtiyoriy</span>}>
+        <p className="adm-hint adm-hint--top">Kiyim va poyabzal uchun. Telefon, idish kabi tovarlarda bo'sh qoldiring.</p>
         <div data-field="sizes">
           <div className="adm-presets">
             <span>Tez tanlash:</span>
@@ -512,7 +535,7 @@ export function ProductEditor({ id }: { id?: string }) {
         </Field>
       </Card>
 
-      <Card title="Ranglar">
+      <Card title="Ranglar" aside={<span className="adm-muted">ixtiyoriy</span>}>
         <div data-field="colors">
           {d.colors.length > 0 && (
             <div className="adm-colors">
@@ -536,7 +559,7 @@ export function ProductEditor({ id }: { id?: string }) {
 
       {!d.images.length && (
         <Card title="Illyustratsiya" aside={<span className="adm-muted">rasm o'rniga</span>}>
-          <ArtPicker value={d.art} color={firstHex} onChange={(art) => set({ art })} />
+          <ArtPicker value={d.art} color={firstHex} onChange={(art) => set({ art })} allowNone />
         </Card>
       )}
 

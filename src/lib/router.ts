@@ -16,7 +16,14 @@ export type Route =
   | { name: 'admin'; order?: string };
 
 export type StackEntry = Route & { key: number };
-export interface CatalogPreset { category?: string; collection?: Collection; focus?: boolean; key: number }
+export interface CatalogPreset {
+  category?: string;
+  collection?: Collection;
+  focus?: boolean;
+  /** qaysi tabdan kelindi: katalogdan "orqaga" bosilganda o'sha tabga qaytadi */
+  from?: Tab;
+  key: number;
+}
 
 export interface Nav {
   tab: Tab;
@@ -61,7 +68,8 @@ export const navigate = {
     if (tab === nav.tab && !nav.stack.length) set({ tapKey: nav.tapKey + 1 });
     else set({ tab, stack: [], op: nav.stack.length ? 'pop' : 'tab' });
   },
-  catalog(p: Omit<CatalogPreset, 'key'>) {
-    set({ tab: 'catalog', stack: [], preset: { ...p, key: seq++ }, op: nav.stack.length ? 'pop' : 'tab' });
+  catalog(p: Omit<CatalogPreset, 'key' | 'from'>) {
+    const from = nav.tab !== 'catalog' ? nav.tab : undefined;
+    set({ tab: 'catalog', stack: [], preset: { ...p, from, key: seq++ }, op: nav.stack.length ? 'pop' : 'tab' });
   },
 };

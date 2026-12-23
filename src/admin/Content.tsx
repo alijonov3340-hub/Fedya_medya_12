@@ -17,6 +17,7 @@ import {
   ArtPicker, ART_NAMES, Card, EmptyBox, Field, L10nInput, MoneyInput, MoveButtons, moveItem, Page, Segmented, Select, same, SwitchRow,
   TextInput, uploadErrorText, uploadImage, useFilePicker, useLeaveGuard,
 } from './kit';
+import { CategoryField } from './Categories';
 import { useAdminNav } from './nav';
 
 /** Tartibni o'zgartirish (kategoriya yoki banner) */
@@ -28,150 +29,6 @@ async function saveOrder(kind: 'category' | 'banner', ids: string[]) {
     toast(adminError(e), { kind: 'error' });
     void loadAdmin();
   }
-}
-
-/* =================== kategoriyalar =================== */
-
-export function CategoriesPage() {
-  const data = useAdmin((s) => s.data)!;
-  const [edit, setEdit] = useState<Category | 'new' | null>(null);
-  const counts = useMemo(() => {
-    const m: Record<string, number> = {};
-    for (const p of data.products) m[p.category] = (m[p.category] || 0) + 1;
-    return m;
-  }, [data.products]);
-
-  const move = (from: number, to: number) => {
-    const next = moveItem(data.categories, from, to).map((c, i) => ({ ...c, sort: (i + 1) * 10 }));
-    patchData((d) => ({ ...d, categories: next }));
-    void saveOrder('category', next.map((c) => c.id));
-  };
-
-  return (
-    <Page
-      title="Kategoriyalar"
-      bar={
-        <Button block icon="plus" onClick={() => setEdit('new')}>
-          Kategoriya qo'shish
-        </Button>
-      }
-    >
-      <p className="adm-note-line">Do'konda shu tartibda ko'rinadi. Strelkalar bilan tartibni o'zgartiring.</p>
-      {!data.categories.length ? (
-        <EmptyBox icon="grid" title="Kategoriya yo'q" text="Masalan: Futbolkalar, Shimlar, Oyoq kiyim." />
-      ) : (
-        <div className="adm-list">
-          {data.categories.map((c, i) => (
-            <div key={c.id} className={`adm-prow ${c.active ? '' : 'is-off'}`}>
-              <button type="button" className="adm-prow-main" onClick={() => setEdit(c)}>
-                <span className="adm-cat-art">
-                  <ProductArt art={c.art || 'tshirt'} color="#3e5c82" />
-                </span>
-                <span className="adm-prow-text">
-                  <b>{c.name.uz}</b>
-                  <span className="adm-tags">
-                    <span>{counts[c.id] || 0} ta mahsulot</span>
-                    {!c.active && <span className="adm-tag is-off">Yashirin</span>}
-                  </span>
-                </span>
-              </button>
-              <MoveButtons index={i} count={data.categories.length} onMove={move} />
-            </div>
-          ))}
-        </div>
-      )}
-      <CategorySheet value={edit} count={edit && edit !== 'new' ? counts[edit.id] || 0 : 0} onClose={() => setEdit(null)} />
-    </Page>
-  );
-}
-
-function CategorySheet({ value, count, onClose }: { value: Category | 'new' | null; count: number; onClose: () => void }) {
-  const existing = value && value !== 'new' ? value : null;
-  const [name, setName] = useState<L10n>({ uz: '' });
-  const [art, setArt] = useState<Art | null>('tshirt');
-  const [active, setActive] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-
-  useEffect(() => {
-    if (!value) return;
-    setName(existing ? existing.name : { uz: '' });
-    setArt(existing ? existing.art || null : 'tshirt');
-    setActive(existing ? existing.active : true);
-    setErr('');
-  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const save = async () => {
-    if (!name.uz.trim()) return setErr("Nomini o'zbekcha kiriting");
-    setBusy(true);
-    try {
-      const r = await adminPost<{ category: Category }>('category.save', { category: { ...(existing || {}), name, art, active } });
-      patchData((d) => ({
-        ...d,
-        categories: existing ? d.categories.map((c) => (c.id === r.category.id ? r.category : c)) : [...d.categories, r.category],
-      }));
-      refreshShop();
-      haptic.success();
-      toast(existing ? 'Saqlandi' : "Kategoriya qo'shildi");
-      onClose();
-    } catch (e) {
-      toast(adminError(e), { kind: 'error' });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const remove = async () => {
-    if (!existing) return;
-    if (count) return toast(`Bu kategoriyada ${count} ta mahsulot bor. Avval ularni boshqa kategoriyaga o'tkazing yoki o'chiring.`, { kind: 'error' });
-    if (!(await confirmDialog(`«${existing.name.uz}» kategoriyasi o'chirilsinmi?`, "O'chirish", true))) return;
-    try {
-      await adminPost('category.delete', { id: existing.id });
-      patchData((d) => ({ ...d, categories: d.categories.filter((c) => c.id !== existing.id) }));
-      refreshShop();
-      toast("O'chirildi");
-      onClose();
-    } catch (e) {
-      toast(adminError(e), { kind: 'error' });
-    }
-  };
-
-  return (
-    <Sheet
-      open={!!value}
-      onClose={onClose}
-      title={existing ? 'Kategoriya' : 'Yangi kategoriya'}
-      footer={
-        <Button block loading={busy} onClick={save}>
-          Saqlash
-        </Button>
-      }
-    >
-      <Field id="cat-name" label="Nomi" error={err}>
-        <L10nInput
-          required
-          id="cat-name"
-          value={name}
-          onChange={(v) => {
-            setName(v);
-            setErr('');
-          }}
-          placeholder="Masalan: Kurtkalar"
-          maxLength={60}
-        />
-      </Field>
-      <Field label="Rasm (illyustratsiya)">
-        <ArtPicker value={art} color="#3e5c82" onChange={setArt} />
-      </Field>
-      <SwitchRow label="Do'konda ko'rsatish" checked={active} onChange={setActive} />
-      {existing && (
-        <button type="button" className="adm-delete-link" onClick={remove}>
-          <Icon name="trash" size={18} />
-          Kategoriyani o'chirish
-        </button>
-      )}
-    </Sheet>
-  );
 }
 
 /* =================== bannerlar =================== */
@@ -235,7 +92,7 @@ type ActionType = BannerAction['type'];
 const ACTIONS: { value: ActionType; label: string }[] = [
   { value: 'none', label: 'Hech narsa' },
   { value: 'collection', label: "To'plam (yangi / xit / chegirma)" },
-  { value: 'category', label: 'Kategoriya' },
+  { value: 'category', label: "Bo'lim" },
   { value: 'product', label: 'Mahsulot' },
   { value: 'url', label: 'Havola (sayt yoki kanal)' },
 ];
@@ -439,8 +296,8 @@ export function BannerEditor({ id }: { id?: string }) {
           </Field>
         )}
         {a.type === 'category' && (
-          <Field label="Kategoriya">
-            <Select title="Kategoriya" value={a.value || null} options={data.categories.map((c) => ({ value: c.id, label: c.name.uz }))} onChange={(value) => set({ action: { type: 'category', value } })} />
+          <Field label="Bo'lim" hint="Banner bosilganda shu bo'lim ochiladi">
+            <CategoryField value={a.value || null} onChange={(value) => value && set({ action: { type: 'category', value } })} />
           </Field>
         )}
         {a.type === 'product' && (

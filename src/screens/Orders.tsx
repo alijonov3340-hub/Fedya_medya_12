@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { formatSum, pick, REGIONS, STATUS_TEXT } from '../../shared/shop';
+import { formatSum, pick, REGIONS, STATUS_TEXT, variantText } from '../../shared/shop';
 import { type Order, ORDER_FLOW, type OrderStatus } from '../../shared/types';
 import { Icon } from '../components/Icons';
 import { LineThumb } from '../components/Media';
@@ -195,7 +195,7 @@ export function OrderDetail({ id }: { id: string }) {
     let n = 0;
     for (const i of o.items) {
       const p = map.get(i.id);
-      if (p && p.inStock && p.sizes.includes(i.size) && p.colors.some((c) => c.id === i.color)) {
+      if (p && p.inStock && (p.sizes.length ? p.sizes.includes(i.size) : !i.size) && (p.colors.length ? p.colors.some((c) => c.id === i.color) : !i.color)) {
         addToCart(i.id, i.size, i.color, i.qty);
         n++;
       }
@@ -346,7 +346,7 @@ export function OrderDetail({ id }: { id: string }) {
               <span className="mini-main">
                 <b>{pick(i.name, lang)}</b>
                 <small>
-                  {pick(i.colorName, lang)} · {i.size} · {i.qty} {t.qty_short}
+                  {[variantText(i.colorName, i.size, lang), `${i.qty} ${t.qty_short}`].filter(Boolean).join(' · ')}
                 </small>
               </span>
               <span className="mini-sum">{formatSum(i.price * i.qty, lang)}</span>

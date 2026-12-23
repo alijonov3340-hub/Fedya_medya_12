@@ -1053,6 +1053,18 @@ p {
   filter: none;
 }
 
+.art.art--none svg,
+.thumb .art.art--none svg,
+.gallery-slide .art.art--none svg,
+.cart-thumb .art.art--none svg {
+  width: 30%;
+  height: 30%;
+  min-width: 18px;
+  min-height: 18px;
+  color: var(--text-3);
+  filter: none;
+}
+
 .thumb--more {
   display: grid;
   place-items: center;
@@ -1440,6 +1452,25 @@ p {
   height: 84%;
 }
 
+.cat-art.is-icon {
+  color: var(--accent-2);
+  background: linear-gradient(160deg, var(--surface) 0%, var(--accent-soft) 160%);
+}
+
+[data-theme='dark'] .cat-art.is-icon {
+  color: var(--accent);
+}
+
+.cat-art.is-icon svg {
+  width: 34px;
+  height: 34px;
+}
+
+.cat-art.is-image {
+  position: relative;
+  overflow: hidden;
+}
+
 .cat:active .cat-art {
   transform: scale(0.93);
 }
@@ -1607,6 +1638,173 @@ p {
 
 .catalog-meta .link-btn {
   color: var(--text);
+}
+
+/* mahsulot sahifasidagi bo'lim yo'li */
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 0;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-3);
+}
+
+.crumbs span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.crumbs svg {
+  margin: 0 3px;
+  opacity: 0.7;
+}
+
+.crumbs button {
+  padding: 2px 0;
+  color: var(--text-2);
+}
+
+.crumbs button:active {
+  opacity: 0.6;
+}
+
+/* bo'lim sarlavhasi (Kiyim › Erkaklar kiyimi) */
+.catalog-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--gutter) 10px;
+}
+
+.catalog-back {
+  margin-left: -8px;
+}
+
+.catalog-title {
+  min-width: 0;
+  flex: 1;
+}
+
+.catalog-title small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-3);
+}
+
+.catalog-title h1 {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.chip-count {
+  margin-left: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-3);
+}
+
+.chip.is-active .chip-count {
+  color: inherit;
+  opacity: 0.7;
+}
+
+/* katalog boshi: tezkor to'plamlar va bo'limlar ro'yxati */
+.catalog-root {
+  padding-bottom: 24px;
+}
+
+.quick-cols {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 16px var(--gutter) 0;
+  scrollbar-width: none;
+}
+
+.quick-cols::-webkit-scrollbar {
+  display: none;
+}
+
+.quick-col {
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 13.5px;
+  font-weight: 800;
+  transition: transform 0.15s;
+}
+
+.quick-col:active {
+  transform: scale(0.96);
+}
+
+.quick-col--sale {
+  color: var(--sale);
+  background: var(--sale-soft);
+  border-color: transparent;
+}
+
+.quick-col--new {
+  color: var(--accent-2);
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+
+[data-theme='dark'] .quick-col--new {
+  color: var(--accent);
+}
+
+.cat-list .list-item {
+  min-height: 64px;
+}
+
+.cat-ico {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 13px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.cat-ico.has-image .img {
+  position: absolute;
+  inset: 0;
+}
+
+.cat-ico.has-art svg {
+  width: 88%;
+  height: 88%;
+}
+
+.cat-ico .cat-emoji {
+  font-size: 22px;
 }
 
 /* ---------------- bo'sh holat va skelet ---------------- */

@@ -10,7 +10,8 @@ import { navigate } from '../lib/router';
 import { haptic, useBackHandler } from '../lib/telegram';
 import { toast } from '../store';
 import './admin.css';
-import { BannerEditor, BannersPage, CategoriesPage, PromosPage } from './Content';
+import { CategoriesPage } from './Categories';
+import { BannerEditor, BannersPage, PromosPage } from './Content';
 import { compact, loadAdmin, loadStats, type Stats, sum, useAdmin } from './data';
 import { Card, EmptyBox, Page, StatusDot } from './kit';
 import { type AdminNav, AdminNavCtx, type AdminPage, useAdminNav } from './nav';
@@ -399,7 +400,7 @@ function Dashboard() {
       <div className="adm-tiles">
         <Tile icon="receipt" title="Buyurtmalar" sub={stats ? `${newCount} ta yangi` : '—'} badge={newCount} onClick={() => nav.push({ name: 'orders' })} />
         <Tile icon="store" title="Mahsulotlar" sub={`${data.products.length} ta`} onClick={() => nav.push({ name: 'products' })} />
-        <Tile icon="grid" title="Kategoriyalar" sub={`${data.categories.length} ta`} onClick={() => nav.push({ name: 'categories' })} />
+        <Tile icon="grid" title="Bo'limlar" sub={`${data.categories.length} ta`} onClick={() => nav.push({ name: 'categories' })} />
         <Tile icon="megaphone" title="Bannerlar" sub={`${data.banners.filter((b) => b.active).length} ta faol`} onClick={() => nav.push({ name: 'banners' })} />
         <Tile icon="percent" title="Promo-kodlar" sub={`${data.promos.filter((p) => p.active).length} ta faol`} onClick={() => nav.push({ name: 'promos' })} />
         <Tile

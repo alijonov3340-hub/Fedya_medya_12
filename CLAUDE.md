@@ -7,8 +7,10 @@
 Egasi dasturchi emas — tushuntirishlar oddiy, qadamma-qadam bo'lsin. Egasi uchun qo'llanma: `QOLLANMA.md`.
 
 ## Nima bu
-Erkaklar kiyimlari onlayn do'koni (Telegram Mini App), premium dizayn, yorug'/qorong'i mavzu.
-- **Mijoz qismi:** bosh sahifa (bannerlar, kategoriyalar, yangi/xit/aksiya), katalog, qidiruv, filtr va saralash,
+Universal onlayn do'kon (Telegram Mini App) — Uzum Market kabi bo'limlar daraxti (hozircha mahsulotlar erkaklar kiyimi),
+premium dizayn, yorug'/qorong'i mavzu. Sotuvchi bitta — egasi va adminlar.
+- **Mijoz qismi:** bosh sahifa (bannerlar, kategoriyalar, yangi/xit/aksiya), katalog (bo'limlar ro'yxati → bo'lim →
+  ichki bo'lim, chiplar, yo'l "Kiyim › Erkaklar kiyimi"), qidiruv (bo'lim nomi bo'yicha ham), filtr va saralash,
   mahsulot sahifasi (rasmlar, rang/o'lcham, o'lchamlar jadvali, ulashish), sevimlilar, savat, promo-kod,
   buyurtma formasi (Buxoro viloyati, Peshku tumani — kuryer; boshqa viloyatlar va Toshkent shahri — pochta), to'lov: naqd yoki onlayn (Telegram Payments → Click/Payme),
   "Mening buyurtmalarim" va buyurtma holati, yetkazib beruvchi ma'lumoti (qo'ng'iroq tugmasi bilan),
@@ -21,7 +23,7 @@ Erkaklar kiyimlari onlayn do'koni (Telegram Mini App), premium dizayn, yorug'/qo
   (`vercel.json` rewrites → `api/app?r=sitemap|robots`).
 - **Admin panel (ilova ichida):** statistika va 7 kunlik grafik, buyurtmalar (holat o'zgartirish → mijozga bot xabari,
   to'langanini belgilash, ichki izoh, yetkazib beruvchi — ism/telefon/izoh, "Muammoli" filtri va "Hal qilindi"),
-  mahsulotlar (rasm yuklash, narx/chegirma, o'lcham, rang), kategoriyalar, bannerlar, promo-kodlar,
+  mahsulotlar (rasm yuklash, narx/chegirma, o'lcham va rang — ixtiyoriy), bo'limlar daraxti, bannerlar, promo-kodlar,
   do'kon sozlamalari va yetkazish narxlari, to'lov tokeni, adminlar (taklif havolasi), bot holati.
   Kirish: Profil → "Boshqaruv paneli", yoki botga `/admin`, yoki `?admin=1`. Faqat adminlarga ko'rinadi.
 - **Bot:** `/start` (salomlashish + "Do'konni ochish"), `/orders`, `/help`, `/admin`, `/id` (chat ID).
@@ -33,7 +35,8 @@ Erkaklar kiyimlari onlayn do'koni (Telegram Mini App), premium dizayn, yorug'/qo
 
 ## Tuzilma
 - `shared/` — ilova va server birga ishlatadi: `types.ts` (turlar), `shop.ts` (narx formati, viloyatlar, holatlar,
-  o'lcham/rang andozalari), `seed.ts` (boshlang'ich mahsulotlar, kategoriyalar, bannerlar, sozlamalar).
+  o'lcham/rang andozalari), `seed.ts` (boshlang'ich mahsulotlar, bo'limlar daraxti `TREE`, bannerlar, sozlamalar),
+  `tree.ts` (bo'limlar daraxti: `buildTree`, `pathLabel`, `visibleCatalog`).
 - `src/` — React + Vite frontend: `App.tsx` (navigatsiya), `store.ts` (holat), `screens/` (mijoz ekranlari),
   `components/`, `lib/` (`telegram.ts` — WebApp API, `api.ts`, `router.ts`), `admin/` (admin panel, alohida yuklanadi),
   `i18n.ts` (tarjimalar), `styles.css` (dizayn tizimi).
@@ -51,7 +54,10 @@ Erkaklar kiyimlari onlayn do'koni (Telegram Mini App), premium dizayn, yorug'/qo
     6: namunalarda har rang uchun foto — rasmlari hali aynan `PRODUCT_PHOTOS_V1` dagidek turganlarga bir marta
     `PRODUCT_PHOTOS` qo'yiladi (mahsulotda yo'q rangning fotosi qo'shilmaydi), belgi `kv` → `upgrade:product-colors`;
     7: aniqroq bo'yalgan `-v2` fotolar — rasmlari hali aynan `PRODUCT_PHOTOS_V2` dagidek (to'liq yoki mahsulot ranglari
-    bo'yicha saralangan) turganlarga bir marta `PRODUCT_PHOTOS` qo'yiladi, belgi `kv` → `upgrade:product-colors-2`),
+    bo'yicha saralangan) turganlarga bir marta `PRODUCT_PHOTOS` qo'yiladi, belgi `kv` → `upgrade:product-colors-2`;
+    8: bo'limlar daraxti — `SEED_CATEGORIES` dagi yangi bo'limlar bir marta qo'shiladi (bor id lar ustiga yozilmaydi),
+    eski 7 ta kategoriya (`LEGACY_CATEGORIES`, o'zgartirmang) ota bo'limga ulanadi — faqat `parent` i bo'sh bo'lsa,
+    nomi faqat uz nomi eskicha qolgan bo'lsa yangilanadi; tartib, yashirish, mahsulotlar tegilmaydi; belgi `kv` → `upgrade:category-tree`),
     `tg.ts` (Bot API, webhook secret = sha256("webhook:"+BOT_TOKEN) ning birinchi 48 belgisi),
     `auth.ts` (Telegram foydalanuvchisi yoki saytdagi mijoz, IP xeshi, `w_` havola kodi), `pay.ts`,
     `notify.ts`, `media.ts` (rasmlar Vercel Blob'ga; Blob bo'lmasa yoki 15 s da javob bermasa — bazaga),
@@ -72,6 +78,17 @@ Erkaklar kiyimlari onlayn do'koni (Telegram Mini App), premium dizayn, yorug'/qo
 | `APP_URL` | (ixtiyoriy) ilova manzili; bo'lmasa production domeni ishlatiladi |
 
 Hech qachon tokenlarni kodga yoki git'ga yozmang — repozitoriy ochiq (public).
+
+## Bo'limlar daraxti
+`Category.parent` (yuqori bo'lim — `null`), `icon` (`CAT_ICONS` dan), `image`. Mahsulot istalgan darajadagi bo'limga qo'yiladi;
+bo'lim ochilganda uning butun ichidagi mahsulotlar chiqadi. Mijozga faqat yo'lidagi hamma bo'limlar faol va ichida ko'rinadigan
+mahsulot bor bo'limlar boriladi — saralash serverda (`visibleCatalog`, `api/_lib/data.ts`). Bosh sahifa qatori
+(`src/lib/catalog.ts` → `homeCategories`) bitta bolali bo'limni bolasi bilan almashtirib, kamida 5 ta plitka chiqaradi.
+Admin: `src/admin/Categories.tsx` (daraxt, `CategoryPicker` — qidiruvli tanlash oynasi, `CategoryField`).
+Server: ota bo'lim mavjud bo'lishi va o'z ichiga ko'chmasligi tekshiriladi (`parent`, `parent_loop`); ichki bo'limi yoki
+mahsuloti bor bo'lim o'chirilmaydi (`has_children`, `in_use`). O'lcham va rang ixtiyoriy: bo'lmasa savat va buyurtmada `''`.
+Bo'lim belgilari — `src/components/CatIcons.tsx`, [Lucide](https://lucide.dev) (ISC litsenziyasi) shakllaridan olingan;
+belgisi yo'q bo'lim ota bo'limning belgisini ko'rsatadi.
 
 ## Banner rasmlari (`public/banners/`)
 Bepul rasmli bannerlar (`shared/seed.ts` → `PHOTO_BANNERS`) ilova bilan birga keladi, `/banners/<nom>-v1.jpg`

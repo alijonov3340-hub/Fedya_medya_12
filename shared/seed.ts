@@ -3,23 +3,187 @@
  * Keyin barcha o'zgarishlar admin paneldan qilinadi (bu fayl faqat birinchi ishga tushishda ishlatiladi).
  */
 import { COLOR_PRESETS } from './shop.js';
-import type { Banner, Category, Color, PrivateSettings, Product, ProductImage, Promo, PublicSettings, SizeChartId } from './types.js';
+import type { Art, Banner, Category, CatIcon, Color, PrivateSettings, Product, ProductImage, Promo, PublicSettings, SizeChartId } from './types.js';
 
 const C = Object.fromEntries(COLOR_PRESETS.map((c) => [c.id, c])) as Record<string, Color>;
 const CLOTH = ['S', 'M', 'L', 'XL', 'XXL'];
 const WAIST = ['29', '30', '31', '32', '33', '34', '36'];
 const SHOE = ['39', '40', '41', '42', '43', '44', '45'];
 
-const RAW_CATEGORIES: Omit<Category, 'sort' | 'active'>[] = [
-  { id: 'tshirts', emoji: '👕', art: 'tshirt', name: { uz: 'Futbolkalar', ru: 'Футболки', en: 'T-shirts' } },
-  { id: 'shirts', emoji: '👔', art: 'shirt', name: { uz: "Ko'ylaklar", ru: 'Рубашки', en: 'Shirts' } },
-  { id: 'knit', emoji: '🧶', art: 'hoodie', name: { uz: 'Hudi va sviter', ru: 'Худи и свитеры', en: 'Hoodies & knit' } },
-  { id: 'outer', emoji: '🧥', art: 'puffer', name: { uz: 'Ustki kiyim', ru: 'Верхняя одежда', en: 'Outerwear' } },
-  { id: 'pants', emoji: '👖', art: 'jeans', name: { uz: 'Shimlar', ru: 'Брюки', en: 'Trousers' } },
-  { id: 'shoes', emoji: '👟', art: 'sneakers', name: { uz: 'Oyoq kiyim', ru: 'Обувь', en: 'Shoes' } },
-  { id: 'acc', emoji: '🧢', art: 'cap', name: { uz: 'Aksessuarlar', ru: 'Аксессуары', en: 'Accessories' } },
+/* ---------------- bo'limlar daraxti (Uzum Market bo'limlari tartibida) ---------------- */
+
+type L = [uz: string, ru: string, en: string];
+interface Node { id: string; n: L; icon?: CatIcon; emoji?: string; art?: Art; kids?: Node[] }
+const n = (id: string, names: L, kids?: Node[], extra?: Partial<Node>): Node => ({ id, n: names, kids, ...extra });
+
+/**
+ * Do'kon ochilganda tayyor turadigan bo'limlar. Mahsuloti yo'q bo'lim mijozga ko'rinmaydi —
+ * egasi mahsulot qo'shishi bilan o'zi paydo bo'ladi. Admin panelda nomini o'zgartirish, yashirish, o'chirish mumkin.
+ * Eski 7 ta kategoriya (tshirts, shirts, knit, outer, pants, shoes, acc) shu daraxtga joylashgan (schema 8).
+ */
+const TREE: Node[] = [
+  n('electronics', ['Elektronika', 'Электроника', 'Electronics'], [
+    n('phones', ['Smartfonlar va telefonlar', 'Смартфоны и телефоны', 'Smartphones & phones']),
+    n('phone-acc', ['Telefon aksessuarlari', 'Аксессуары для телефонов', 'Phone accessories']),
+    n('computers', ['Noutbuk va kompyuterlar', 'Ноутбуки и компьютеры', 'Laptops & computers']),
+    n('tablets', ['Planshetlar', 'Планшеты', 'Tablets']),
+    n('audio', ['Quloqchin va kolonkalar', 'Наушники и колонки', 'Headphones & speakers']),
+    n('smartwatch', ['Smart soat va bilaguzuklar', 'Смарт-часы и браслеты', 'Smartwatches & bands']),
+    n('tv', ['Televizorlar', 'Телевизоры', 'TVs']),
+    n('photo-video', ['Foto va video', 'Фото и видео', 'Photo & video']),
+    n('gaming', ["O'yin konsollari", 'Игровые консоли', 'Gaming']),
+  ], { icon: 'phone' }),
+  n('appliances', ['Maishiy texnika', 'Бытовая техника', 'Appliances'], [
+    n('kitchen-appliances', ['Oshxona texnikasi', 'Техника для кухни', 'Kitchen appliances']),
+    n('home-appliances', ['Uy uchun texnika', 'Техника для дома', 'Home appliances']),
+    n('climate', ['Iqlim texnikasi', 'Климатическая техника', 'Climate control']),
+    n('large-appliances', ['Yirik maishiy texnika', 'Крупная бытовая техника', 'Large appliances']),
+    n('care-appliances', ["Go'zallik va salomatlik texnikasi", 'Техника для красоты и здоровья', 'Beauty & health devices']),
+  ], { icon: 'appliance' }),
+  n('clothing', ['Kiyim', 'Одежда', 'Clothing'], [
+    n('men', ['Erkaklar kiyimi', 'Мужская одежда', "Men's clothing"], [
+      n('tshirts', ['Futbolkalar', 'Футболки', 'T-shirts'], undefined, { emoji: '👕', art: 'tshirt' }),
+      n('shirts', ["Ko'ylaklar", 'Рубашки', 'Shirts'], undefined, { emoji: '👔', art: 'shirt' }),
+      n('knit', ['Hudi va sviter', 'Худи и свитеры', 'Hoodies & knit'], undefined, { emoji: '🧶', art: 'hoodie' }),
+      n('outer', ['Ustki kiyim', 'Верхняя одежда', 'Outerwear'], undefined, { emoji: '🧥', art: 'puffer' }),
+      n('pants', ['Shimlar', 'Брюки', 'Trousers'], undefined, { emoji: '👖', art: 'jeans' }),
+      n('men-suits', ['Kostyumlar', 'Костюмы', 'Suits']),
+      n('men-sport', ['Sport kiyimi', 'Спортивная одежда', 'Sportswear']),
+      n('men-underwear', ['Ichki kiyim', 'Нижнее бельё', 'Underwear']),
+    ]),
+    n('women', ['Ayollar kiyimi', 'Женская одежда', "Women's clothing"], [
+      n('dresses', ["Ko'ylaklar", 'Платья', 'Dresses']),
+      n('women-tops', ['Bluzka va futbolkalar', 'Блузки и футболки', 'Tops & blouses']),
+      n('women-bottoms', ['Shim va yubkalar', 'Брюки и юбки', 'Trousers & skirts']),
+      n('women-outer', ['Ustki kiyim', 'Верхняя одежда', 'Outerwear']),
+      n('women-knit', ['Sviter va kardiganlar', 'Свитеры и кардиганы', 'Knitwear']),
+      n('women-home', ['Uy kiyimi', 'Домашняя одежда', 'Loungewear']),
+      n('scarves', ["Ro'mol va hijoblar", 'Платки и хиджабы', 'Scarves & hijabs']),
+    ]),
+    n('kids-clothing', ['Bolalar kiyimi', 'Детская одежда', "Kids' clothing"], [
+      n('boys', ["O'g'il bolalar uchun", 'Для мальчиков', 'Boys']),
+      n('girls', ['Qiz bolalar uchun', 'Для девочек', 'Girls']),
+      n('babies', ['Chaqaloqlar uchun', 'Для малышей', 'Babies']),
+      n('school-uniform', ['Maktab formasi', 'Школьная форма', 'School uniform']),
+    ]),
+  ], { icon: 'shirt' }),
+  n('footwear', ['Poyabzallar', 'Обувь', 'Footwear'], [
+    n('shoes', ['Erkaklar poyabzali', 'Мужская обувь', "Men's shoes"], undefined, { emoji: '👟', art: 'sneakers' }),
+    n('women-shoes', ['Ayollar poyabzali', 'Женская обувь', "Women's shoes"]),
+    n('kids-shoes', ['Bolalar poyabzali', 'Детская обувь', "Kids' shoes"]),
+  ], { icon: 'shoe' }),
+  n('accessories', ['Aksessuarlar', 'Аксессуары', 'Accessories'], [
+    n('acc', ['Erkaklar aksessuarlari', 'Мужские аксессуары', "Men's accessories"], undefined, { emoji: '🧢', art: 'cap' }),
+    n('women-acc', ['Ayollar aksessuarlari', 'Женские аксессуары', "Women's accessories"]),
+    n('bags', ['Sumka va ryukzaklar', 'Сумки и рюкзаки', 'Bags & backpacks']),
+    n('wallets', ['Hamyonlar', 'Кошельки', 'Wallets']),
+    n('watches', ['Soatlar', 'Часы', 'Watches']),
+    n('eyewear', ["Ko'zoynaklar", 'Очки', 'Eyewear']),
+    n('jewelry', ['Zargarlik va bijuteriya', 'Украшения и бижутерия', 'Jewelry']),
+  ], { icon: 'bag' }),
+  n('beauty', ["Go'zallik va parvarish", 'Красота и уход', 'Beauty & care'], [
+    n('perfume', ['Parfyumeriya', 'Парфюмерия', 'Fragrance']),
+    n('makeup', ['Kosmetika', 'Декоративная косметика', 'Makeup']),
+    n('skin-care', ['Teri parvarishi', 'Уход за кожей', 'Skin care']),
+    n('hair-care', ['Soch parvarishi', 'Уход за волосами', 'Hair care']),
+    n('shaving', ['Soqol olish', 'Бритьё', 'Shaving']),
+    n('hygiene', ['Gigiyena', 'Гигиена', 'Hygiene']),
+  ], { icon: 'perfume' }),
+  n('health', ['Salomatlik', 'Здоровье', 'Health'], [
+    n('vitamins', ['Vitaminlar va BAD', 'Витамины и БАДы', 'Vitamins & supplements']),
+    n('medical-devices', ['Tibbiy jihozlar', 'Медицинские приборы', 'Medical devices']),
+    n('orthopedics', ['Ortopediya', 'Ортопедия', 'Orthopedics']),
+  ], { icon: 'health' }),
+  n('home', ["Uy-ro'zg'or buyumlari", 'Товары для дома', 'Home'], [
+    n('dishes', ['Idish-tovoq', 'Посуда', 'Cookware & tableware']),
+    n('textile', ["Uy to'qimachiligi", 'Домашний текстиль', 'Home textiles']),
+    n('decor', ['Uy bezaklari', 'Декор', 'Decor']),
+    n('storage', ['Saqlash va tartib', 'Хранение', 'Storage']),
+    n('bathroom', ['Hammom uchun', 'Для ванной', 'Bathroom']),
+    n('lighting', ['Yoritish', 'Освещение', 'Lighting']),
+  ], { icon: 'home' }),
+  n('construction', ["Qurilish va ta'mirlash", 'Строительство и ремонт', 'DIY & repair'], [
+    n('tools', ['Asboblar', 'Инструменты', 'Tools']),
+    n('plumbing', ['Santexnika', 'Сантехника', 'Plumbing']),
+    n('electrical', ['Elektr jihozlari', 'Электротовары', 'Electrical']),
+    n('paint', ["Bo'yoq va materiallar", 'Краски и материалы', 'Paint & materials']),
+  ], { icon: 'tools' }),
+  n('auto', ['Avtotovarlar', 'Автотовары', 'Auto'], [
+    n('auto-acc', ['Avto aksessuarlar', 'Автоаксессуары', 'Car accessories']),
+    n('auto-electronics', ['Avtoelektronika', 'Автоэлектроника', 'Car electronics']),
+    n('auto-care', ['Avtokimyo va moylar', 'Автохимия и масла', 'Car care & oils']),
+    n('auto-parts', ['Ehtiyot qismlar', 'Запчасти', 'Spare parts']),
+  ], { icon: 'car' }),
+  n('kids', ['Bolalar tovarlari', 'Детские товары', 'Kids'], [
+    n('toys', ["O'yinchoqlar", 'Игрушки', 'Toys']),
+    n('baby-care', ['Chaqaloq parvarishi', 'Уход за малышом', 'Baby care']),
+    n('strollers', ['Aravacha va avtokreslolar', 'Коляски и автокресла', 'Strollers & car seats']),
+    n('school', ['Maktab uchun', 'Товары для школы', 'School supplies']),
+  ], { icon: 'baby' }),
+  n('hobby', ['Xobbi va ijod', 'Хобби и творчество', 'Hobbies & crafts'], [
+    n('stationery', ['Kanselyariya', 'Канцтовары', 'Stationery']),
+    n('books', ['Kitoblar', 'Книги', 'Books']),
+    n('crafts', ['Ijod uchun', 'Для творчества', 'Arts & crafts']),
+    n('music', ['Musiqa asboblari', 'Музыкальные инструменты', 'Musical instruments']),
+  ], { icon: 'palette' }),
+  n('sport', ['Sport va hordiq', 'Спорт и отдых', 'Sports & leisure'], [
+    n('fitness', ['Fitnes va trenajyorlar', 'Фитнес и тренажёры', 'Fitness']),
+    n('team-sports', ['Jamoaviy sport', 'Командные виды спорта', 'Team sports']),
+    n('bikes', ['Velosiped va samokatlar', 'Велосипеды и самокаты', 'Bikes & scooters']),
+    n('camping', ['Turizm va kemping', 'Туризм и кемпинг', 'Camping']),
+    n('fishing', ['Baliq ovi', 'Рыбалка', 'Fishing']),
+  ], { icon: 'sport' }),
+  n('food', ['Oziq-ovqat', 'Продукты питания', 'Groceries'], [
+    n('sweets', ['Shirinliklar', 'Сладости', 'Sweets']),
+    n('tea-coffee', ['Choy va qahva', 'Чай и кофе', 'Tea & coffee']),
+    n('dried-fruits', ["Quruq meva va yong'oqlar", 'Сухофрукты и орехи', 'Dried fruit & nuts']),
+    n('grocery', ['Bakaleya', 'Бакалея', 'Pantry']),
+    n('drinks', ['Ichimliklar', 'Напитки', 'Drinks']),
+  ], { icon: 'food' }),
+  n('household', ['Maishiy kimyo', 'Бытовая химия', 'Household'], [
+    n('laundry', ['Kir yuvish vositalari', 'Средства для стирки', 'Laundry']),
+    n('cleaning', ['Tozalash vositalari', 'Чистящие средства', 'Cleaning']),
+    n('paper-goods', ["Qog'oz mahsulotlari", 'Бумажная продукция', 'Paper goods']),
+  ], { icon: 'clean' }),
+  n('furniture', ['Mebel', 'Мебель', 'Furniture'], [
+    n('living-room', ['Mehmonxona mebeli', 'Мебель для гостиной', 'Living room']),
+    n('bedroom', ['Yotoqxona mebeli', 'Мебель для спальни', 'Bedroom']),
+    n('kitchen-furniture', ['Oshxona mebeli', 'Кухонная мебель', 'Kitchen']),
+    n('office-furniture', ['Ofis mebeli', 'Офисная мебель', 'Office']),
+  ], { icon: 'sofa' }),
+  n('pets', ['Uy hayvonlari uchun', 'Зоотовары', 'Pet supplies'], [
+    n('pet-food', ['Ozuqa', 'Корм', 'Pet food']),
+    n('pet-acc', ['Aksessuarlar', 'Аксессуары', 'Accessories']),
+  ], { icon: 'pet' }),
 ];
-export const SEED_CATEGORIES: Category[] = RAW_CATEGORIES.map((c, i) => ({ ...c, sort: (i + 1) * 10, active: true }));
+
+function flatten(nodes: Node[], parent: string | null, out: Category[]) {
+  nodes.forEach((x, i) => {
+    out.push({
+      id: x.id,
+      name: { uz: x.n[0], ru: x.n[1], en: x.n[2] },
+      parent,
+      ...(x.icon ? { icon: x.icon } : {}),
+      ...(x.emoji ? { emoji: x.emoji } : {}),
+      ...(x.art ? { art: x.art } : {}),
+      sort: (i + 1) * 10,
+      active: true,
+    });
+    if (x.kids) flatten(x.kids, x.id, out);
+  });
+  return out;
+}
+
+export const SEED_CATEGORIES: Category[] = flatten(TREE, null, []);
+
+/**
+ * Schema 8 gacha bo'lgan 7 ta kategoriya (hammasi eng yuqori bo'lim edi) va ularning o'shandagi o'zbekcha nomlari.
+ * Migratsiya ularni daraxtga joylaydi; nomi o'zgartirilmagan bo'lsa — yangi nom qo'yadi (masalan "Oyoq kiyim" → "Erkaklar poyabzali").
+ * O'zgartirmang: migratsiya shu bilan solishtiradi.
+ */
+export const LEGACY_CATEGORIES: Record<string, string> = {
+  tshirts: 'Futbolkalar', shirts: "Ko'ylaklar", knit: 'Hudi va sviter', outer: 'Ustki kiyim', pants: 'Shimlar', shoes: 'Oyoq kiyim', acc: 'Aksessuarlar',
+};
 
 type P = Omit<Product, 'images' | 'inStock' | 'active' | 'sort' | 'createdAt' | 'sizeChart'> & { sizeChart?: SizeChartId; daysAgo: number };
 

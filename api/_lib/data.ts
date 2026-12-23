@@ -3,6 +3,7 @@
  */
 import crypto from 'node:crypto';
 import { DEFAULT_PRIVATE, DEFAULT_SETTINGS, SEED_BANNERS, SEED_CATEGORIES, seedProducts } from '../../shared/seed.js';
+import { visibleCatalog } from '../../shared/tree.js';
 import type {
   Banner, CatalogPayload, Category, Order, OrderHistory, OrderStatus, PrivateSettings, Product, Promo, PublicSettings,
 } from '../../shared/types.js';
@@ -84,16 +85,19 @@ export function invalidateCatalogCache() {
   cache = null;
 }
 
-/** Mijozlar uchun katalog: faqat faol mahsulotlar va kategoriyalar. */
+/**
+ * Mijozlar uchun katalog: faqat faol mahsulotlar va ko'rinadigan bo'limlar
+ * (bo'lim va uning barcha ota bo'limlari faol, ichida kamida bitta mahsulot bor).
+ */
 export async function publicCatalog(force = false): Promise<CatalogPayload> {
   if (!force && cache && Date.now() - cache.at < 5000) return cache.data;
   const d = await getDb();
   let data: CatalogPayload;
   if (!d) {
+    const vis = visibleCatalog(SEED_CATEGORIES, seedProducts(Date.parse('2026-12-20T00:00:00Z')));
     data = {
       v: 1,
-      products: seedProducts(Date.parse('2026-12-20T00:00:00Z')),
-      categories: SEED_CATEGORIES,
+      ...vis,
       banners: SEED_BANNERS,
       settings: publicSettings(mergeSettings(null), DEFAULT_PRIVATE, null),
     };
@@ -102,15 +106,13 @@ export async function publicCatalog(force = false): Promise<CatalogPayload> {
       `select kind, data from items where kind in ('product', 'category', 'banner') order by sort, id`,
     );
     const s = await loadSettings(d);
-    const cats = rows.filter((r) => r.kind === 'category').map((r) => r.data as Category).filter((c) => c.active !== false);
-    const catIds = new Set(cats.map((c) => c.id));
+    const vis = visibleCatalog(
+      rows.filter((r) => r.kind === 'category').map((r) => r.data as Category),
+      rows.filter((r) => r.kind === 'product').map((r) => r.data as Product),
+    );
     data = {
       v: s.v,
-      categories: cats,
-      products: rows
-        .filter((r) => r.kind === 'product')
-        .map((r) => r.data as Product)
-        .filter((p) => p.active !== false && catIds.has(p.category)),
+      ...vis,
       banners: rows.filter((r) => r.kind === 'banner').map((r) => r.data as Banner).filter((b) => b.active !== false),
       settings: s.pub,
     };

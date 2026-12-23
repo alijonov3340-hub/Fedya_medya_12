@@ -156,9 +156,12 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
   'category.save': async (_req, d, b) => {
     const rows = await loadItems<Category>(d, 'category');
     const existing = rows.find((c) => c.id === b.category?.id) || null;
-    const c = cleanCategory(b.category, existing);
+    const c = cleanCategory(b.category, existing, rows);
     if (!existing) {
       if (rows.some((x) => x.id === c.id)) c.id = `${c.id}-${crypto.randomBytes(2).toString('hex')}`;
+      c.sort = await nextSort(d, 'category');
+    } else if ((existing.parent || null) !== c.parent) {
+      // boshqa bo'limga ko'chirildi — yangi joyida oxirida turadi
       c.sort = await nextSort(d, 'category');
     }
     await saveItem(d, 'category', c.id, c.sort, c);
@@ -167,6 +170,9 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
 
   'category.delete': async (_req, d, b) => {
     const id = str(b.id, 40);
+    const rows = await loadItems<Category>(d, 'category');
+    const kids = rows.filter((c) => c.parent === id).length;
+    if (kids) throw new HttpError(409, 'has_children', { count: kids });
     const used = (await loadItems<Product>(d, 'product')).filter((p) => p.category === id).length;
     if (used) throw new HttpError(409, 'in_use', { count: used });
     await deleteItem(d, 'category', id);

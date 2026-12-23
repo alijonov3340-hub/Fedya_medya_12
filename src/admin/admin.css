@@ -2173,3 +2173,236 @@
 .adm-delivery .field {
   margin-top: 10px;
 }
+
+/* ---------------- bo'limlar daraxti ---------------- */
+
+.adm-cat-tree {
+  gap: 6px;
+}
+
+.adm-cat-row {
+  padding-left: 4px;
+}
+
+.adm-tree-toggle {
+  width: 30px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--text-2);
+}
+
+.adm-tree-toggle svg {
+  transition: transform 0.2s var(--ease);
+}
+
+.adm-tree-toggle.is-open svg {
+  transform: rotate(90deg);
+}
+
+.adm-tree-toggle.is-leaf {
+  pointer-events: none;
+}
+
+.adm-tree-toggle:active:not(.is-leaf) {
+  background: var(--surface-2);
+}
+
+.adm-cat-ico {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 5px;
+  overflow: hidden;
+  border-radius: 13px;
+  background: var(--media);
+  color: var(--text);
+}
+
+.adm-cat-ico > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.adm-cat-ico.has-icon {
+  padding: 0;
+  color: var(--accent-2);
+  background: var(--accent-soft);
+}
+
+.adm-cat-ico.has-icon > svg {
+  width: 22px;
+  height: 22px;
+}
+
+[data-theme='dark'] .adm-cat-ico.has-icon {
+  color: var(--accent);
+}
+
+.adm-cat-ico.has-icon.is-inherited {
+  color: var(--text-3);
+  background: var(--surface-2);
+}
+
+/* tanlash oynasi */
+.adm-picker-search {
+  height: 44px;
+  margin-bottom: 10px;
+}
+
+.adm-tree {
+  display: flex;
+  flex-direction: column;
+  margin: 0 -6px;
+}
+
+.adm-tree-pick {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 46px;
+  padding-right: 6px;
+  border-radius: 12px;
+}
+
+.adm-tree-pick.is-active {
+  background: var(--accent-soft);
+}
+
+.adm-tree-name {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.adm-tree-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adm-tree-name > span.is-root {
+  font-weight: 800;
+}
+
+.adm-tree-name > svg {
+  margin-left: auto;
+  flex: none;
+  color: var(--accent);
+}
+
+.adm-tree-found {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  text-align: left;
+}
+
+.adm-tree-found.is-active {
+  background: var(--accent-soft);
+}
+
+.adm-tree-found b {
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+.adm-tree-found small {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.adm-tree-pick:active,
+.adm-tree-found:active {
+  background: var(--surface-2);
+}
+
+/* belgi tanlash */
+.adm-icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 6px;
+}
+
+.adm-icon-opt {
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1.5px transparent;
+}
+
+.adm-icon-opt.is-active {
+  background: var(--accent-soft);
+  color: var(--accent-2);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+[data-theme='dark'] .adm-icon-opt.is-active {
+  color: var(--accent);
+}
+
+.adm-cat-image {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.adm-cat-image-box {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--media);
+}
+
+.adm-sheet-links {
+  display: flex;
+  flex-direction: column;
+  margin-top: 10px;
+}
+
+.adm-sheet-links .adm-delete-link {
+  margin-top: 0;
+}
+
+.adm-link-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  border-radius: 14px;
+  color: var(--accent-2);
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+[data-theme='dark'] .adm-link-row {
+  color: var(--accent);
+}
+
+.adm-link-row:active {
+  background: var(--accent-soft);
+}
+
+.adm-hint.adm-hint--top {
+  margin: -4px 0 12px;
+}

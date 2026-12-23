@@ -1,5 +1,5 @@
 import { type ReactNode, useMemo, useState } from 'react';
-import { calcTotals, deliveryFee, formatSum, pick, REGION_ORDER, REGIONS } from '../../shared/shop';
+import { calcTotals, deliveryFee, formatSum, pick, REGION_ORDER, REGIONS, variantText } from '../../shared/shop';
 import type { Order } from '../../shared/types';
 import { Icon } from '../components/Icons';
 import { ProductMedia } from '../components/Media';
@@ -305,7 +305,7 @@ export function Checkout() {
               <span className="mini-main">
                 <b>{pick(r.product!.name, lang)}</b>
                 <small>
-                  {pick(r.colorObj!.name, lang)} · {r.size} · {r.qty} {t.qty_short}
+                  {[variantText(r.colorObj?.name, r.size, lang), `${r.qty} ${t.qty_short}`].filter(Boolean).join(' · ')}
                 </small>
               </span>
               <span className="mini-sum">{formatSum(r.product!.price * r.qty, lang)}</span>

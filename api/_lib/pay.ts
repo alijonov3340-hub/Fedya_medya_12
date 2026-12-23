@@ -2,7 +2,7 @@
  * Onlayn to'lov: Telegram Payments orqali Click / Payme (kalit @BotFather → Payments bo'limidan olinadi).
  * Summalar tiyinda yuboriladi (1 so'm = 100 tiyin).
  */
-import { pick } from '../../shared/shop.js';
+import { pick, variantText } from '../../shared/shop.js';
 import type { Order } from '../../shared/types.js';
 import { tg } from './tg.js';
 
@@ -25,7 +25,7 @@ export async function createInvoiceLink(o: Order, shopName: string, token: strin
   const prices = [{ label: pick(LABEL.goods, lang) + (o.discount ? ` (−${o.discount})` : ''), amount: goods * 100 }];
   if (o.deliveryFee) prices.push({ label: pick(LABEL.delivery, lang), amount: o.deliveryFee * 100 });
   const description = o.items
-    .map((l) => `${pick(l.name, lang)} (${pick(l.colorName, lang)}, ${l.size}) ×${l.qty}`)
+    .map((l) => `${pick(l.name, lang)}${variantText(l.colorName, l.size, lang) ? ` (${variantText(l.colorName, l.size, lang, ', ')})` : ''} ×${l.qty}`)
     .join('; ')
     .slice(0, 250);
   const photo = o.items.map((l) => absImage(l.image, base)).find(Boolean);

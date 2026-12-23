@@ -2,7 +2,7 @@
  * Admin: buyurtmalar ro'yxati va bitta buyurtma sahifasi.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { NEXT_STATUS, pick, STATUS_TEXT } from '../../shared/shop';
+import { NEXT_STATUS, pick, STATUS_TEXT, variantText } from '../../shared/shop';
 import type { Courier, Order, OrderStatus } from '../../shared/types';
 import { Icon } from '../components/Icons';
 import { LineThumb } from '../components/Media';
@@ -591,7 +591,7 @@ export function OrderPage({ id }: { id: string }) {
               <span className="mini-main">
                 <b>{pick(it.name, 'uz')}</b>
                 <small>
-                  {pick(it.colorName, 'uz')} · {it.size} · {it.qty} dona
+                  {[variantText(it.colorName, it.size, 'uz'), `${it.qty} dona`].filter(Boolean).join(' · ')}
                 </small>
               </span>
               <span className="mini-sum">{sum(it.price * it.qty)}</span>

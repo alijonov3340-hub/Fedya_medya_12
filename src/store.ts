@@ -210,7 +210,10 @@ export function cartRows(cart: CartLine[], catalog: CatalogPayload | null): Cart
   return cart.map((l) => {
     const product = map.get(l.id);
     const colorObj = product?.colors.find((c) => c.id === l.color);
-    const ok = !!product && product.inStock && !!colorObj && product.sizes.includes(l.size);
+    // rangi yoki o'lchami yo'q tovar (telefon, idish...) — qatorda ular bo'sh
+    const colorOk = product && (product.colors.length ? !!colorObj : !l.color);
+    const sizeOk = product && (product.sizes.length ? product.sizes.includes(l.size) : !l.size);
+    const ok = !!product && product.inStock && !!colorOk && !!sizeOk;
     return { ...l, key: lineKey(l), product, colorObj, ok };
   });
 }
