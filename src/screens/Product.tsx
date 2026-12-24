@@ -11,6 +11,7 @@ import { Button, Empty, IconButton, OptionList, Price, SectionHead, Sheet, Skele
 import { useT } from '../i18n';
 import { productLink, sortSizes, useTree } from '../lib/catalog';
 import { navigate } from '../lib/router';
+import { useWide } from '../lib/wide';
 import { copyText, haptic, inTelegram, shareViaTelegram, useBackHandler } from '../lib/telegram';
 import { addToCart, lineKey, pushRecent, setLineQty, toast, useStore } from '../store';
 import { SaleTimer } from './Sale';
@@ -27,6 +28,11 @@ function Gallery({ p, color, onOpen }: { p: Product; color?: string; onOpen: (im
     setI(0);
   }, [color]);
   const hex = (p.colors.find((c) => c.id === color) || p.colors[0])?.hex || '#1f2023';
+  const wide = useWide();
+  const show = (k: number) => {
+    const el = ref.current;
+    if (el) el.scrollTo({ left: k * el.clientWidth, behavior: 'smooth' });
+  };
   return (
     <div className="gallery">
       <div className="gallery-track" ref={ref} onScroll={(e) => setI(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
@@ -42,12 +48,29 @@ function Gallery({ p, color, onOpen }: { p: Product; color?: string; onOpen: (im
           </div>
         )}
       </div>
-      {imgs.length > 1 && (
+      {imgs.length > 1 && !wide && (
         <div className="gallery-dots" aria-hidden="true">
           {imgs.map((_, k) => (
             <i key={k} className={k === i ? 'is-active' : ''} />
           ))}
         </div>
+      )}
+      {imgs.length > 1 && wide && (
+        <>
+          <button type="button" className="gallery-nav is-prev" aria-label="←" disabled={i <= 0} onClick={() => show(i - 1)}>
+            <Icon name="back" size={22} stroke={2} />
+          </button>
+          <button type="button" className="gallery-nav is-next" aria-label="→" disabled={i >= imgs.length - 1} onClick={() => show(i + 1)}>
+            <Icon name="chevron" size={22} stroke={2} />
+          </button>
+          <div className="gallery-thumbs">
+            {imgs.map((img, k) => (
+              <button key={img.url + k} type="button" className={k === i ? 'is-active' : ''} aria-label={`${k + 1}`} onClick={() => show(k)}>
+                <Img src={img.thumb || img.url} tone={img.tone} />
+              </button>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
@@ -104,6 +127,7 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
   const lang = useStore((s) => s.lang);
   const catalog = useStore((s) => s.catalog);
   const cart = useStore((s) => s.cart);
+  const wide = useWide();
   const p = catalog?.products.find((x) => x.id === id);
 
   const [color, setColor] = useState<string | undefined>(initialColor || (p && defaultColor(p)));
@@ -192,25 +216,6 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
     toast(t.added, { action: { label: t.go_cart, run: () => navigate.tab('cart') } });
   };
 
-  const deliveryRow = (method: 'city' | 'region') => {
-    const o = s.delivery[method];
-    if (!o.enabled) return null;
-    const fee = o.fee == null ? t.fee_operator : o.fee === 0 ? t.free : formatSum(o.fee, lang);
-    const free = o.fee && s.delivery.freeFrom != null ? ` · ${t.free_from(formatSum(s.delivery.freeFrom, lang))}` : '';
-    return (
-      <div className="info-row">
-        <Icon name={method === 'city' ? 'truck' : 'box'} size={20} />
-        <span>
-          <b>{method === 'city' ? t.delivery_city : t.delivery_region}</b>
-          <small>
-            {[method === 'city' ? t.by_courier : t.by_post, pick(o.eta, lang)].filter(Boolean).join(' · ')} — {fee}
-            {free}
-          </small>
-        </span>
-      </div>
-    );
-  };
-
   const bar = !p.inStock ? (
     <Button block disabled variant="secondary">{t.out_of_stock}</Button>
   ) : line ? (
@@ -228,7 +233,7 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
   );
 
   return (
-    <Screen className="pdp" bar={bar} onScroll={(e) => setSolid(e.currentTarget.scrollTop > Math.min(e.currentTarget.clientWidth, 600) * 0.9)}>
+    <Screen className="pdp" bar={wide ? undefined : bar} onScroll={(e) => setSolid(e.currentTarget.scrollTop > Math.min(e.currentTarget.clientWidth, 600) * 0.9)}>
       <TopBar
         transparent={!solid}
         title={solid ? pick(p.name, lang) : undefined}
@@ -349,6 +354,8 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
           </div>
           )}
 
+          {wide && <div className="pdp-buy">{bar}</div>}
+
           {desc && (
             <div className="pdp-desc">
               <h4>{t.description}</h4>
@@ -360,18 +367,6 @@ export function ProductScreen({ id, color: initialColor }: { id: string; color?:
               )}
             </div>
           )}
-
-          <div className="info-card">
-            {deliveryRow('city')}
-            {deliveryRow('region')}
-            <div className="info-row">
-              <Icon name="wallet" size={20} />
-              <span>
-                <b>{t.payment_methods}</b>
-                <small>{[s.payments.cash ? `${t.cash} (${t.cash_d.toLowerCase()})` : '', s.payments.online ? s.payments.onlineLabel : ''].filter(Boolean).join(' · ')}</small>
-              </span>
-            </div>
-          </div>
 
           <ProductReviews p={p} />
         </div>

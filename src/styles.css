@@ -4984,3 +4984,902 @@ button.sale-hero:active {
 .p-sale > svg:last-child {
   margin-left: auto;
 }
+
+/* =====================================================================
+   Kompyuter (keng ekran, 1024 px dan): tepa menyu, keng sahifa, ikki ustunli
+   mahsulot / savat / rasmiylashtirish. Telefondagi ko'rinishga tegilmaydi.
+   ===================================================================== */
+
+/* tepa menyu — faqat keng ekranda chiziladi (src/components/DeskHeader.tsx) */
+.dk-head {
+  position: absolute;
+  z-index: 60;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding-top: var(--safe-top);
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  backdrop-filter: saturate(180%) blur(22px);
+  border-bottom: 1px solid var(--line);
+}
+
+.dk-head-in {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: var(--dk-h, 76px);
+  padding: 0 24px;
+}
+
+.dk-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  max-width: 280px;
+  margin-right: 10px;
+  text-align: left;
+}
+
+.dk-brand .brand-mark {
+  width: 46px;
+  height: 46px;
+}
+
+.dk-brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dk-brand-text b {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.dk-brand-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.dk-catalog {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 48px;
+  padding: 0 20px 0 16px;
+  border-radius: 15px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 15px;
+  font-weight: 800;
+  transition: transform 0.15s var(--ease), box-shadow 0.2s;
+}
+
+.dk-catalog:hover {
+  box-shadow: 0 8px 22px rgba(20, 18, 15, 0.18);
+}
+
+.dk-catalog:active {
+  transform: scale(0.97);
+}
+
+.dk-catalog.is-active {
+  box-shadow: 0 0 0 3px var(--accent-soft), inset 0 0 0 1.5px var(--accent);
+}
+
+.dk-search {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 8px 0 16px;
+  border-radius: 15px;
+  background: var(--surface);
+  border: 1.5px solid var(--line-2);
+  color: var(--text-3);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.dk-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+  color: var(--text-2);
+}
+
+.dk-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.dk-search input::placeholder {
+  color: var(--text-3);
+  font-weight: 500;
+}
+
+.dk-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.dk-search-clear {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--text-2);
+}
+
+.dk-search-clear:hover {
+  background: var(--surface-2);
+}
+
+.dk-nav {
+  display: flex;
+  gap: 2px;
+  margin-left: 6px;
+}
+
+.dk-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 74px;
+  padding: 7px 8px 6px;
+  border-radius: 14px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 700;
+  transition: color 0.15s, background 0.15s;
+}
+
+.dk-link:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.dk-link.is-active {
+  color: var(--text);
+}
+
+.dk-link.is-active .dk-link-icon {
+  color: var(--accent);
+}
+
+.dk-link-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.dk-link .tabbar-badge {
+  border-color: var(--bg);
+}
+
+.dk-title {
+  padding: 26px var(--gutter) 2px;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* sahifa pasti — kompyuterda (src/components/SiteFooter.tsx) */
+.site-foot {
+  margin: 64px var(--gutter) 0;
+  padding: 36px 36px 22px;
+  border-radius: 28px;
+  background: radial-gradient(120% 140% at 100% 0%, #4a3e2b 0%, #1d1a16 50%, #121110 100%);
+  color: #f6efe2;
+}
+
+[data-theme='dark'] .site-foot {
+  box-shadow: inset 0 0 0 1px rgba(217, 184, 120, 0.16);
+}
+
+.site-foot-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+  gap: 32px;
+}
+
+.site-foot-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.site-foot-brand .brand-mark {
+  margin-bottom: 8px;
+  background: linear-gradient(140deg, #eedfbf 0%, #c49d5c 100%);
+  color: #1c1812;
+}
+
+.site-foot-brand b {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.site-foot-brand p {
+  max-width: 40ch;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(246, 239, 226, 0.78);
+}
+
+.site-foot-brand .site-foot-about {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 13px;
+  color: rgba(246, 239, 226, 0.56);
+}
+
+.site-foot-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.site-foot-col h4 {
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #d9b878;
+}
+
+.site-foot-col > a,
+.site-foot-col > button,
+.site-foot-col > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  font-size: 14px;
+  text-align: left;
+  color: rgba(246, 239, 226, 0.84);
+  text-decoration: none;
+}
+
+.site-foot-col > a:hover,
+.site-foot-col > button:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.site-foot-col svg {
+  flex: none;
+  color: #d9b878;
+}
+
+.site-foot-bottom {
+  margin-top: 30px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(246, 239, 226, 0.12);
+  font-size: 12.5px;
+  color: rgba(246, 239, 226, 0.5);
+}
+
+/* rasm galereyasi: strelkalar va kichik rasmlar (kompyuterda) */
+.gallery-nav {
+  position: absolute;
+  z-index: 2;
+  top: calc(50% - 74px);
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--glass-bar);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  transition: opacity 0.2s, transform 0.15s var(--ease);
+}
+
+.gallery-nav.is-prev {
+  left: 14px;
+}
+
+.gallery-nav.is-next {
+  right: 14px;
+}
+
+.gallery:hover .gallery-nav:not(:disabled),
+.gallery-nav:focus-visible {
+  opacity: 1;
+}
+
+.gallery-nav:active {
+  transform: scale(0.92);
+}
+
+.gallery-thumbs {
+  display: flex;
+  gap: 8px;
+  padding: 12px 0 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--bg);
+}
+
+.gallery-thumbs button {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 80px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--media);
+  box-shadow: inset 0 0 0 1px var(--line);
+  opacity: 0.66;
+  transition: opacity 0.2s, box-shadow 0.2s;
+}
+
+.gallery-thumbs button:hover {
+  opacity: 1;
+}
+
+.gallery-thumbs button.is-active {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.gallery-thumbs .img {
+  position: absolute;
+  inset: 0;
+}
+
+.catalog-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.catalog-tools .link-btn.is-on {
+  color: var(--accent);
+}
+
+.icon-badge--inline {
+  position: static;
+  margin-left: 2px;
+  border: 0;
+}
+
+@keyframes dkIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes dkOut {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+
+@keyframes dialogOut {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --dk-h: 76px;
+    --page: 1240px;
+    --gutter: 20px;
+    /* tepa menyu + Telegram'ning tepa chetidagi tugmalari (katta ekranda) */
+    --dk-top: calc(var(--dk-h) + var(--safe-top));
+  }
+
+  /* ---- sahifa qobig'i: pastki menyu o'rniga tepa menyu ---- */
+  .tabs,
+  .layer {
+    top: var(--dk-top);
+    /* Telegram tepa chetidagi bo'shliqni tepa menyu oladi */
+    --safe-top: 0px;
+  }
+
+  .layer {
+    box-shadow: none;
+    animation: dkIn 0.28s var(--ease) both;
+  }
+
+  .layer.is-leaving {
+    animation: dkOut 0.18s ease both;
+  }
+
+  .dk-head-in {
+    padding: 0 max(24px, calc((100vw - var(--page)) / 2));
+    max-width: none;
+  }
+
+  .screen-scroll,
+  .screen.has-tabbar .screen-scroll,
+  .screen.has-bar .screen-scroll,
+  .screen.has-tabbar.has-bar .screen-scroll {
+    padding-left: max(4px, calc((100% - var(--page)) / 2));
+    padding-right: max(4px, calc((100% - var(--page)) / 2));
+    padding-bottom: 48px;
+  }
+
+  .screen.has-bar .screen-scroll {
+    padding-bottom: calc(var(--bar-h) + 40px);
+  }
+
+  .action-bar,
+  .screen.has-tabbar .action-bar {
+    bottom: 0;
+    padding: 12px calc(max(4px, (100% - var(--page)) / 2) + var(--gutter)) 14px;
+    background: var(--glass);
+    -webkit-backdrop-filter: saturate(180%) blur(22px);
+    backdrop-filter: saturate(180%) blur(22px);
+    border-top: 1px solid var(--line);
+  }
+
+  /* tor sahifalar: profil, buyurtmalar, do'kon haqida, admin panel */
+  .screen.profile,
+  .screen.about,
+  .screen.orders,
+  .screen.order-detail,
+  .screen.success {
+    --page: 760px;
+  }
+
+  .adm-root {
+    --page: 980px;
+  }
+
+  .toast {
+    top: calc(var(--dk-top) + 12px);
+  }
+
+  /* oynalar (filtr, saralash, o'lcham jadvali...) — markazda */
+  .sheet-root {
+    justify-content: center;
+    align-items: center;
+    padding: 40px;
+  }
+
+  .sheet {
+    max-width: 560px;
+    max-height: min(84vh, 760px);
+    padding-bottom: 0;
+    border-radius: 26px;
+    animation: dialogIn 0.28s var(--ease) both;
+  }
+
+  .sheet-root.is-closing .sheet {
+    animation: dialogOut 0.2s ease forwards;
+  }
+
+  .sheet-grab {
+    padding-top: 18px;
+    cursor: default;
+  }
+
+  .sheet-grab > span {
+    display: none;
+  }
+
+  /* ---- bosh sahifa ---- */
+  .home-head,
+  .home .searchbar {
+    display: none;
+  }
+
+  .banners-wrap {
+    margin-top: 28px;
+  }
+
+  .banners {
+    gap: 16px;
+    margin: 0 var(--gutter);
+    padding: 0;
+    scroll-padding: 0;
+  }
+
+  .banners::after {
+    display: none;
+  }
+
+  .banner {
+    flex: 0 0 calc(50% - 8px);
+    max-width: none;
+    max-height: none;
+    aspect-ratio: 2 / 1;
+    padding: 32px;
+    border-radius: 26px;
+  }
+
+  .banners-wrap .dots {
+    display: none;
+  }
+
+  .banner:only-child {
+    flex-basis: 100%;
+    aspect-ratio: 3.2 / 1;
+  }
+
+  .banner:hover {
+    transform: translateY(-2px);
+  }
+
+  .banner-title {
+    font-size: 38px;
+  }
+
+  .banner-sub {
+    font-size: 15px;
+  }
+
+  .banner-cta {
+    height: 40px;
+    padding: 0 18px;
+    font-size: 14px;
+  }
+
+  .section {
+    margin-top: 52px;
+  }
+
+  .section-head {
+    margin-bottom: 18px;
+  }
+
+  .section-head h2 {
+    font-size: 31px;
+  }
+
+  .cats {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 22px 14px;
+    overflow: visible;
+  }
+
+  .cats::after {
+    display: none;
+  }
+
+  .cat {
+    width: auto;
+  }
+
+  .cat-art {
+    width: 100%;
+    max-width: 118px;
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 28px;
+  }
+
+  .cat:hover .cat-art {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow);
+  }
+
+  .cat-name {
+    max-width: 118px;
+    font-size: 13.5px;
+  }
+
+  /* mahsulot qatorlari — kompyuterda bitta qator to'r (sichqoncha bilan surish shart emas) */
+  .rail {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 28px 18px;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+
+  .rail::after {
+    display: none;
+  }
+
+  .rail > .pcard:nth-child(n + 5) {
+    display: none;
+  }
+
+  .pcard--rail {
+    max-width: none;
+  }
+
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 30px 18px;
+  }
+
+  .pcard:hover .pcard-media img {
+    transform: scale(1.04);
+  }
+
+  .pcard-media img {
+    transition: transform 0.5s var(--ease);
+  }
+
+  /* "Tasodifiy topilma" — chapda matn va tugmalar, o'ngda keng ruletka */
+  .lucky {
+    display: grid;
+    grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+    grid-template-areas:
+      'head reel'
+      'result reel'
+      'actions reel';
+    grid-template-rows: auto 1fr auto;
+    column-gap: 12px;
+    margin-top: 56px;
+    padding: 36px 0 34px;
+    border-radius: 28px;
+  }
+
+  .lucky::before {
+    right: auto;
+    left: 250px;
+    top: -70px;
+    font-size: 300px;
+  }
+
+  .lucky-head {
+    grid-area: head;
+    padding: 0 0 0 40px;
+  }
+
+  .lucky-title {
+    font-size: 36px;
+  }
+
+  .lucky-text {
+    font-size: 15px;
+  }
+
+  .lucky-reel {
+    grid-area: reel;
+    align-self: center;
+    height: 160px;
+    margin: 0 28px 0 0;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16%, #000 84%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 16%, #000 84%, transparent 100%);
+  }
+
+  .lucky-strip {
+    top: 28px;
+  }
+
+  .lucky-result {
+    grid-area: result;
+    align-self: end;
+    padding: 0 0 0 40px;
+    text-align: left;
+  }
+
+  .lucky-actions {
+    grid-area: actions;
+    margin-top: 18px;
+    padding: 0 0 0 40px;
+  }
+
+  /* ---- katalog ---- */
+  .catalog .search-row {
+    display: none;
+  }
+
+  .catalog-top {
+    padding-top: 18px;
+  }
+
+  .catalog-head + .search-row + .chips,
+  .catalog-head + .chips {
+    margin-top: 12px;
+  }
+
+  .chips {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .catalog-title h1 {
+    font-size: 30px;
+  }
+
+  .quick-cols {
+    padding-top: 18px;
+    gap: 12px;
+  }
+
+  .quick-col {
+    flex: 0 0 auto;
+    height: 48px;
+    padding: 0 22px;
+    font-size: 14.5px;
+  }
+
+  .list-title {
+    margin-top: 10px;
+  }
+
+  .cat-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    overflow: visible;
+    background: none;
+    border: 0;
+  }
+
+  .cat-list .list-item {
+    min-height: 88px;
+    padding: 18px 18px 18px 20px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    transition: transform 0.15s var(--ease), box-shadow 0.2s;
+  }
+
+  .cat-list .list-item:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .cat-list .list-item:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+  }
+
+  .cat-list .cat-ico {
+    width: 52px;
+    height: 52px;
+    border-radius: 15px;
+  }
+
+  .cat-list .list-label {
+    font-size: 16px;
+  }
+
+  /* ---- mahsulot sahifasi ---- */
+  .pdp .topbar.is-transparent {
+    background: var(--glass);
+    border-color: var(--line);
+  }
+
+  .pdp-main {
+    grid-template-columns: auto minmax(360px, 1fr);
+    gap: 56px;
+    padding: 24px var(--gutter) 0;
+  }
+
+  .pdp-main .gallery {
+    top: 78px;
+    width: min(600px, calc((100vh - var(--dk-h) - 210px) * 0.8));
+    min-width: 380px;
+    border-radius: 0;
+    overflow: visible;
+    background: none;
+  }
+
+  .pdp-main .gallery-track {
+    border-radius: 26px;
+    background: var(--media);
+  }
+
+  .pdp-main .pdp-body {
+    padding-top: 4px;
+  }
+
+  .pdp-name {
+    font-size: 36px;
+  }
+
+  .pdp-buy {
+    display: flex;
+    gap: 10px;
+    margin-top: 28px;
+    max-width: 460px;
+  }
+
+  /* ---- savat va rasmiylashtirish: o'ngda "Jami" bloki ---- */
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 390px;
+    gap: 24px;
+    align-items: start;
+    padding: 0 var(--gutter);
+  }
+
+  .split .cart-lines {
+    padding: 0;
+  }
+
+  .split-side {
+    position: sticky;
+    top: 16px;
+  }
+
+  .cart .split-side {
+    padding: 0;
+  }
+
+  .cart .split-side .summary {
+    margin-top: 12px;
+  }
+
+  .split-go {
+    margin-top: 14px;
+  }
+
+  .checkout .split {
+    margin-top: 16px;
+  }
+
+  .checkout .split .card {
+    margin: 0 0 14px;
+  }
+
+  .checkout .split-side {
+    top: 70px;
+  }
+
+  .checkout .split-side .card {
+    margin: 0;
+  }
+
+  .checkout .notice {
+    margin-bottom: 14px;
+  }
+
+  .page-head h1 {
+    font-size: 34px;
+  }
+}
+
+@media (min-width: 1240px) {
+  .rail {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .rail > .pcard:nth-child(5) {
+    display: block;
+  }
+
+  .grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}

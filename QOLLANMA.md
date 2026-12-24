@@ -211,6 +211,17 @@ Bu havolani Instagram, Facebook, WhatsApp'ga qo'yishingiz yoki xaridorga yuboris
 - Soxta buyurtmalardan himoya: bitta brauzerdan soatiga 5 ta, bitta internet manzildan 10 ta,
   saytdan jami soatiga 60 tagacha buyurtma qabul qilinadi.
 
+### Kompyuterda ochilganda
+
+Do'kon kompyuterda (sayt sifatida yoki Telegram Desktop'da) **katta ekranga moslashib** ochiladi:
+tepada menyu (Katalog, qidiruv, Sevimli, Savat, Profil), bir qatorda 4–5 ta mahsulot, mahsulot sahifasida
+chapda katta rasm, o'ngda narx va "Savatga qo'shish". Savat va buyurtma berish ham ikki ustunli.
+Telegram Desktop'da bot do'konni o'zi **butun ekranda** ochadi (kichik oynani Telegram'ning tepasidagi
+tugma bilan qaytarish mumkin). Telefonda hammasi avvalgidek.
+
+Yetkazib berish va to'lov haqidagi ma'lumot (Peshku — kuryer, viloyatlarga — pochta, naqd to'lov) do'konda
+hech qayerda alohida yozilmaydi — faqat buyurtma berishda xaridor manzil turini tanlaydi.
+
 ### Instagram, WhatsApp, Telegram'da mahsulot havolasi
 - Mahsulot sahifasida **ulashish** tugmasi → **"Havolani nusxalash"**. Saytda havola shunday bo'ladi:
   `https://alif-market-rho.vercel.app/p/<mahsulot>`. Uni Instagram (bio, story'dagi "Havola" stikeri), WhatsApp yoki Facebook'ga

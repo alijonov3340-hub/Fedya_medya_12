@@ -138,20 +138,6 @@ export function About() {
   const lang = useStore((s) => s.lang);
   const s = useStore((st) => st.catalog?.settings);
   if (!s) return <Screen><TopBar title={t.about} /></Screen>;
-  const del = (m: 'city' | 'region') => {
-    const o = s.delivery[m];
-    if (!o.enabled) return null;
-    const fee = o.fee == null ? t.fee_operator : o.fee === 0 ? t.free : formatSum(o.fee, lang);
-    return (
-      <div className="info-row">
-        <Icon name={m === 'city' ? 'truck' : 'box'} size={20} />
-        <span>
-          <b>{m === 'city' ? t.delivery_city : t.delivery_region}</b>
-          <small>{[m === 'city' ? t.by_courier : t.by_post, pick(o.eta, lang), fee].filter(Boolean).join(' · ')}</small>
-        </span>
-      </div>
-    );
-  };
   return (
     <Screen className="about">
       <TopBar title={t.about} />
@@ -161,28 +147,6 @@ export function About() {
         <p>{pick(s.tagline, lang)}</p>
       </div>
       {pick(s.about, lang) && <p className="about-text">{pick(s.about, lang)}</p>}
-
-      <section className="card info-card">
-        <h3 className="card-title">{t.delivery_pay}</h3>
-        {del('city')}
-        {del('region')}
-        {s.delivery.freeFrom != null && (
-          <div className="info-row">
-            <Icon name="gift" size={20} />
-            <span>
-              <b>{t.free}</b>
-              <small>{t.free_from(formatSum(s.delivery.freeFrom, lang))}</small>
-            </span>
-          </div>
-        )}
-        <div className="info-row">
-          <Icon name="wallet" size={20} />
-          <span>
-            <b>{t.payment_methods}</b>
-            <small>{[s.payments.cash ? `${t.cash} — ${t.cash_d.toLowerCase()}` : '', s.payments.online ? s.payments.onlineLabel : ''].filter(Boolean).join(' · ')}</small>
-          </span>
-        </div>
-      </section>
 
       <section className="card info-card">
         <h3 className="card-title">{t.contacts}</h3>

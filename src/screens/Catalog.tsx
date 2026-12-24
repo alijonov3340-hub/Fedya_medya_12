@@ -13,7 +13,9 @@ import { Button, Chip, Empty, GridSkeleton, IconButton, OptionList, Sheet } from
 import { useT } from '../i18n';
 import { haystack, inCollection, isSale, matches, type SortKey, sortProducts, sortSizes, subtreeCounts, useTree } from '../lib/catalog';
 import { type Collection, navigate, type Tab, useNav } from '../lib/router';
+import { setSearch, useSearch } from '../lib/search';
 import { haptic, inTelegram, useBackHandler } from '../lib/telegram';
+import { isWide, useWide } from '../lib/wide';
 import { useStore } from '../store';
 
 interface Filters { sizes: string[]; colors: string[]; min: number | null; max: number | null; sale: boolean; stock: boolean }
@@ -42,6 +44,10 @@ const spaced = (n: number | null) => (n == null ? '' : String(n).replace(/\B(?=(
 
 /** Bosh sahifadagi qidiruv maydonini bosganda katalogga o'tib, klaviaturani ochadi. */
 export function openSearch() {
+  if (isWide()) {
+    (document.getElementById('dk-q') as HTMLInputElement | null)?.focus();
+    return;
+  }
   flushSync(() => navigate.catalog({ focus: true }));
   (document.getElementById('catalog-q') as HTMLInputElement | null)?.focus({ preventScroll: true });
 }
@@ -78,7 +84,9 @@ export function Catalog() {
   const preset = nav.preset;
   const tree = useTree();
 
-  const [q, setQ] = useState('');
+  const q = useSearch();
+  const setQ = setSearch;
+  const wide = useWide();
   const [hist, setHist] = useState<View[]>([]);
   const exitTo = useRef<Tab | null>(null);
   const [f, setF] = useState<Filters>(EMPTY);
@@ -104,7 +112,7 @@ export function Catalog() {
   useEffect(() => {
     if (!preset) return;
     exitTo.current = preset.from || null;
-    go(preset.category || preset.collection ? [{ cat: preset.category || null, col: preset.collection || null }] : []);
+    go(preset.category || preset.collection ? [{ cat: preset.category || null, col: preset.collection || null }] : [], !!preset.search);
     if (preset.focus) input.current?.focus({ preventScroll: true });
   }, [preset?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -188,81 +196,85 @@ export function Catalog() {
 
   return (
     <Screen tab="catalog" ref={scroller} className="catalog">
-      <div className="catalog-top">
-        {title && (
-          <div className="catalog-head">
-            {!inTelegram && <IconButton icon="back" label="Back" onClick={back} className="catalog-back" />}
-            <div className="catalog-title">
-              {crumbs.length > 0 && <small>{crumbs.map((c) => pick(c.name, lang)).join(' › ')}</small>}
-              <h1>{title}</h1>
+      {/* kompyuterda qidiruv tepa menyuda — bo'lim sarlavhasi yoki chiplar bo'lmasa, bu panel chizilmaydi */}
+      {(!wide || title || (listing && (chipsCats.length > 0 || (col && cat)))) && (
+        <div className="catalog-top">
+          {title && (
+            <div className="catalog-head">
+              {!inTelegram && <IconButton icon="back" label="Back" onClick={back} className="catalog-back" />}
+              <div className="catalog-title">
+                {crumbs.length > 0 && <small>{crumbs.map((c) => pick(c.name, lang)).join(' › ')}</small>}
+                <h1>{title}</h1>
+              </div>
             </div>
-          </div>
-        )}
-        <div className="search-row">
-          <label className="search">
-            <Icon name="search" size={20} />
-            <input
-              id="catalog-q"
-              ref={input}
-              type="search"
-              inputMode="search"
-              enterKeyHint="search"
-              autoComplete="off"
-              placeholder={node ? t.search_in(pick(node.name, lang)) : t.search_ph}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-            />
-            {q && (
-              <button type="button" className="search-clear" aria-label={t.reset} onClick={() => setQ('')}>
-                <Icon name="x" size={16} stroke={2.2} />
-              </button>
-            )}
-          </label>
-          {listing && (
-            <button
-              type="button"
-              className={`square-btn ${nActive ? 'is-active' : ''}`}
-              aria-label={t.filters}
-              onClick={() => {
-                haptic.tap();
-                setDraft(f);
-                setSheet('filter');
-              }}
-            >
-              <Icon name="filter" size={21} />
-              {nActive > 0 && <span className="icon-badge">{nActive}</span>}
-            </button>
           )}
-        </div>
-        {listing && (chipsCats.length > 0 || (col && cat)) && (
-          <div className="chips">
-            {col && cat && (
-              <Chip active removable onClick={() => go([...hist.slice(0, -1), { cat, col: null }], true)}>
-                {colName(col)}
-              </Chip>
-            )}
-            {chipsCats.map((c) => (
-              <Chip
-                key={c.id}
-                active={c.id === cat}
+          <div className="search-row">
+            <label className="search">
+              <Icon name="search" size={20} />
+              <input
+                id="catalog-q"
+                ref={input}
+                type="search"
+                inputMode="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                placeholder={node ? t.search_in(pick(node.name, lang)) : t.search_ph}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+              />
+              {q && (
+                <button type="button" className="search-clear" aria-label={t.reset} onClick={() => setQ('')}>
+                  <Icon name="x" size={16} stroke={2.2} />
+                </button>
+              )}
+            </label>
+            {listing && (
+              <button
+                type="button"
+                className={`square-btn ${nActive ? 'is-active' : ''}`}
+                aria-label={t.filters}
                 onClick={() => {
-                  if (c.id === cat) return;
-                  haptic.select();
-                  // ichki bo'limga — oldinga; yonidagi bo'limga — almashtirish
-                  go(kids.length ? [...hist, { cat: c.id, col }] : [...hist.slice(0, -1), { cat: c.id, col }], true);
+                  haptic.tap();
+                  setDraft(f);
+                  setSheet('filter');
                 }}
               >
-                {pick(c.name, lang)}
-                {c.id !== cat && <span className="chip-count">{counts.get(c.id) || 0}</span>}
-              </Chip>
-            ))}
+                <Icon name="filter" size={21} />
+                {nActive > 0 && <span className="icon-badge">{nActive}</span>}
+              </button>
+            )}
           </div>
-        )}
-      </div>
+          {listing && (chipsCats.length > 0 || (col && cat)) && (
+            <div className="chips">
+              {col && cat && (
+                <Chip active removable onClick={() => go([...hist.slice(0, -1), { cat, col: null }], true)}>
+                  {colName(col)}
+                </Chip>
+              )}
+              {chipsCats.map((c) => (
+                <Chip
+                  key={c.id}
+                  active={c.id === cat}
+                  onClick={() => {
+                    if (c.id === cat) return;
+                    haptic.select();
+                    // ichki bo'limga — oldinga; yonidagi bo'limga — almashtirish
+                    go(kids.length ? [...hist, { cat: c.id, col }] : [...hist.slice(0, -1), { cat: c.id, col }], true);
+                  }}
+                >
+                  {pick(c.name, lang)}
+                  {c.id !== cat && <span className="chip-count">{counts.get(c.id) || 0}</span>}
+                </Chip>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {!listing ? (
         <div className="catalog-root">
+          {wide && <h1 className="dk-title">{t.tab_catalog}</h1>}
           {quick.length > 0 && (
             <div className="quick-cols">
               {quick.map((c) => (
@@ -307,17 +319,33 @@ export function Catalog() {
         <>
           <div className="catalog-meta">
             <span>{catalog ? t.n_products(result.length) : ''}</span>
-            <button
-              type="button"
-              className="link-btn"
-              onClick={() => {
-                haptic.tap();
-                setSheet('sort');
-              }}
-            >
-              <Icon name="sort" size={16} />
-              {SORTS.find((s) => s.value === sort)?.label}
-            </button>
+            <span className="catalog-tools">
+              {wide && (
+                <button
+                  type="button"
+                  className={`link-btn ${nActive ? 'is-on' : ''}`}
+                  onClick={() => {
+                    setDraft(f);
+                    setSheet('filter');
+                  }}
+                >
+                  <Icon name="filter" size={16} />
+                  {t.filters}
+                  {nActive > 0 && <span className="icon-badge icon-badge--inline">{nActive}</span>}
+                </button>
+              )}
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => {
+                  haptic.tap();
+                  setSheet('sort');
+                }}
+              >
+                <Icon name="sort" size={16} />
+                {SORTS.find((s) => s.value === sort)?.label}
+              </button>
+            </span>
           </div>
 
           <div className="pad">

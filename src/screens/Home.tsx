@@ -6,11 +6,13 @@ import { Img } from '../components/Media';
 import { ProductArt } from '../components/ProductArt';
 import { ProductGrid, ProductRail } from '../components/ProductCard';
 import { Screen } from '../components/Screen';
+import { SiteFooter } from '../components/SiteFooter';
 import { Button, Empty, GridSkeleton, SectionHead, Skeleton } from '../components/ui';
 import { useT } from '../i18n';
 import { collection, homeCategories, useTree } from '../lib/catalog';
 import { navigate } from '../lib/router';
 import { haptic, openExternal, openTgLink, tgUser } from '../lib/telegram';
+import { useWide } from '../lib/wide';
 import { loadCatalog, useStore } from '../store';
 import { CatVisual, catLook, openSearch } from './Catalog';
 import { LuckyPick } from './Lucky';
@@ -67,9 +69,13 @@ function Banners({ banners }: { banners: Banner[] }) {
     const timer = setInterval(() => {
       if (Date.now() < paused.current || document.hidden) return;
       const slides = el.children;
-      const cur = Math.round(el.scrollLeft / ((slides[0] as HTMLElement).offsetWidth + 10));
+      const cs = getComputedStyle(el);
+      const cur = Math.round(el.scrollLeft / ((slides[0] as HTMLElement).offsetWidth + (parseFloat(cs.columnGap) || 10)));
       const next = slides[(cur + 1) % slides.length] as HTMLElement;
-      el.scrollTo({ left: next.offsetLeft - el.offsetLeft - 16, behavior: 'smooth' });
+      // oxirgi banner ko'rinib turgan bo'lsa (kompyuterda ikkitadan) — boshiga qaytadi
+      const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+      const left = end ? 0 : next.offsetLeft - el.offsetLeft - (parseFloat(cs.paddingLeft) || 0);
+      el.scrollTo({ left, behavior: 'smooth' });
     }, 5000);
     return () => clearInterval(timer);
   }, [banners.length]);
@@ -83,7 +89,7 @@ function Banners({ banners }: { banners: Banner[] }) {
         onPointerDown={() => (paused.current = Date.now() + 8000)}
         onScroll={(e) => {
           const el = e.currentTarget;
-          const w = (el.children[0] as HTMLElement).offsetWidth + 10;
+          const w = (el.children[0] as HTMLElement).offsetWidth + (parseFloat(getComputedStyle(el).columnGap) || 10);
           setIdx(Math.min(banners.length - 1, Math.round(el.scrollLeft / w)));
         }}
       >
@@ -158,6 +164,7 @@ export function Home() {
     };
   }, [products, recentIds]);
 
+  const wide = useWide();
   const s = catalog?.settings;
   const hello = tgUser?.first_name;
 
@@ -235,11 +242,15 @@ export function Home() {
               <ProductGrid products={data.all} />
             </div>
           </section>
-          <footer className="home-foot">
-            <span className="brand-name">{s?.shopName}</span>
-            {s?.phone && <span>{s.phone}</span>}
-            <span>© {new Date().getFullYear()}</span>
-          </footer>
+          {wide ? (
+            <SiteFooter />
+          ) : (
+            <footer className="home-foot">
+              <span className="brand-name">{s?.shopName}</span>
+              {s?.phone && <span>{s.phone}</span>}
+              <span>© {new Date().getFullYear()}</span>
+            </footer>
+          )}
         </>
       )}
     </Screen>

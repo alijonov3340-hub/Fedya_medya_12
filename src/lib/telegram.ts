@@ -43,6 +43,8 @@ export interface WebApp {
   setBackgroundColor(c: string): void;
   setBottomBarColor?(c: string): void;
   disableVerticalSwipes?(): void;
+  requestFullscreen?(): void;
+  isFullscreen?: boolean;
   enableClosingConfirmation(): void;
   disableClosingConfirmation(): void;
   onEvent(e: string, cb: (...a: any[]) => void): void;
@@ -80,6 +82,10 @@ export const tgUser: TgUser | undefined = inTelegram ? tg!.initDataUnsafe.user :
 export const startParam: string = (inTelegram && tg!.initDataUnsafe.start_param) || '';
 export const initData = (): string => (inTelegram ? tg!.initData : '');
 
+/** Kompyuterdagi Telegram ilovalari: Windows/Linux (tdesktop), macOS, Unigram */
+const DESKTOP_PLATFORMS = new Set(['tdesktop', 'macos', 'unigram']);
+export const onDesktopTelegram = inTelegram && DESKTOP_PLATFORMS.has(tg!.platform);
+
 export function initTelegram() {
   if (!inTelegram) return;
   try {
@@ -88,6 +94,15 @@ export function initTelegram() {
     if (supports('7.7')) tg!.disableVerticalSwipes?.();
   } catch {
     /* eski versiyalar */
+  }
+  // kompyuterda do'kon kichik telefon oynasida emas, butun ekranda ochilsin (kompyuter ko'rinishi chiqadi);
+  // mijoz Telegram'ning o'z tugmasi bilan oddiy oynaga qaytarishi mumkin
+  if (onDesktopTelegram && supports('8.0') && !tg!.isFullscreen) {
+    try {
+      tg!.requestFullscreen?.();
+    } catch {
+      /* eski Telegram Desktop */
+    }
   }
   if (supports('6.1')) tg!.BackButton.onClick(onBackPressed);
 }

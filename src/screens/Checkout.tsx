@@ -9,6 +9,7 @@ import { errorText, useT } from '../i18n';
 import { ApiError, api } from '../lib/api';
 import { formatPhoneInput, phoneValid } from '../lib/format';
 import { navigate } from '../lib/router';
+import { useWide } from '../lib/wide';
 import {
   canRequestPhone, haptic, inTelegram, openInvoice, requestPhone, requestWriteAccess, useClosingConfirmation,
 } from '../lib/telegram';
@@ -157,18 +158,17 @@ export function Checkout() {
     }
   };
 
+  const wide = useWide();
+  const submitBtn = (
+    <Button block loading={busy} disabled={!payMethod} onClick={submit}>
+      {payMethod === 'online' ? t.pay_order : t.place_order}
+      <span className="btn-sub">{formatSum(totals.total, lang)}</span>
+    </Button>
+  );
   const botLink = s.bot.username ? `https://t.me/${s.bot.username}${s.bot.mainApp ? '?startapp' : ''}` : '';
 
   return (
-    <Screen
-      className="checkout"
-      bar={
-        <Button block loading={busy} disabled={!payMethod} onClick={submit}>
-          {payMethod === 'online' ? t.pay_order : t.place_order}
-          <span className="btn-sub">{formatSum(totals.total, lang)}</span>
-        </Button>
-      }
-    >
+    <Screen className="checkout" bar={wide ? undefined : submitBtn}>
       <TopBar title={t.checkout_title} />
 
       {!payMethod && (
@@ -183,158 +183,166 @@ export function Checkout() {
         </div>
       )}
 
-      <section className="card">
-        <h3 className="card-title">{t.recipient}</h3>
-        <Field id="name" label={t.name} error={errors.name}>
-          <input id="name" className="input" value={name} autoComplete="name" placeholder={t.name_ph} maxLength={80} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field
-          id="phone"
-          label={t.phone}
-          error={errors.phone}
-          aside={
-            canRequestPhone() && (
-              <button
-                type="button"
-                className="field-action"
-                onClick={async () => {
-                  haptic.tap();
-                  const p = await requestPhone();
-                  if (p) {
-                    setPhone(formatPhoneInput('+' + p.replace(/\D/g, '')));
-                    setErrors((x) => ({ ...x, phone: '' }));
-                  }
-                }}
-              >
-                <Icon name="send" size={14} />
-                {t.use_tg_phone}
-              </button>
-            )
-          }
-        >
-          <input
+      <div className="split">
+        <div className="split-main">
+          <section className="card">
+            <h3 className="card-title">{t.recipient}</h3>
+            <Field id="name" label={t.name} error={errors.name}>
+              <input id="name" className="input" value={name} autoComplete="name" placeholder={t.name_ph} maxLength={80} onChange={(e) => setName(e.target.value)} />
+            </Field>
+            <Field
               id="phone"
-              className="input"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              placeholder="+998 90 123 45 67"
-              value={phone}
-              onFocus={() => !phone && setPhone('+998 ')}
-              onBlur={() => phone.replace(/\D/g, '') === '998' && setPhone('')}
-              onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
-            />
-        </Field>
-      </section>
+              label={t.phone}
+              error={errors.phone}
+              aside={
+                canRequestPhone() && (
+                  <button
+                    type="button"
+                    className="field-action"
+                    onClick={async () => {
+                      haptic.tap();
+                      const p = await requestPhone();
+                      if (p) {
+                        setPhone(formatPhoneInput('+' + p.replace(/\D/g, '')));
+                        setErrors((x) => ({ ...x, phone: '' }));
+                      }
+                    }}
+                  >
+                    <Icon name="send" size={14} />
+                    {t.use_tg_phone}
+                  </button>
+                )
+              }
+            >
+              <input
+                  id="phone"
+                  className="input"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="+998 90 123 45 67"
+                  value={phone}
+                  onFocus={() => !phone && setPhone('+998 ')}
+                  onBlur={() => phone.replace(/\D/g, '') === '998' && setPhone('')}
+                  onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
+                />
+            </Field>
+          </section>
 
-      <section className="card">
-        <h3 className="card-title">{t.delivery_method}</h3>
-        <div className="radio-list">
-          {methods.map((m) => (
-            <RadioCard
-              key={m}
-              active={dm === m}
-              onClick={() => setMethod(m)}
-              icon={<Icon name={m === 'city' ? 'truck' : 'box'} />}
-              title={m === 'city' ? t.delivery_city : t.delivery_region}
-              text={[m === 'city' ? t.m_city_d : t.m_region_d, pick(s.delivery[m].eta, lang)].filter(Boolean).join(' · ')}
-              right={feeText(m)}
-            />
-          ))}
-        </div>
-        {dm === 'region' && (
-          <Field id="region" label={t.region} error={errors.region}>
-            <button type="button" className={`input select ${region >= 0 ? '' : 'is-placeholder'}`} onClick={() => setRegionSheet(true)}>
-              <span>{region >= 0 && REGIONS[region] ? pick(REGIONS[region], lang) : t.choose_region}</span>
-              <Icon name="down" size={18} />
-            </button>
-          </Field>
-        )}
-        <Field id="address" label={t.address} error={errors.address}>
-          <textarea
-            id="address"
-            className="input"
-            rows={2}
-            maxLength={300}
-            placeholder={dm === 'city' ? t.address_ph_city : t.address_ph_region}
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-          />
-        </Field>
-        <Field id="comment" label={t.comment}>
-          <textarea id="comment" className="input" rows={2} maxLength={500} placeholder={t.comment_ph} value={comment} onChange={(e) => setComment(e.target.value)} />
-        </Field>
-      </section>
+          <section className="card">
+            <h3 className="card-title">{t.delivery_method}</h3>
+            <div className="radio-list">
+              {methods.map((m) => (
+                <RadioCard
+                  key={m}
+                  active={dm === m}
+                  onClick={() => setMethod(m)}
+                  icon={<Icon name={m === 'city' ? 'truck' : 'box'} />}
+                  title={m === 'city' ? t.delivery_city : t.delivery_region}
+                  text={[m === 'city' ? t.m_city_d : t.m_region_d, pick(s.delivery[m].eta, lang)].filter(Boolean).join(' · ')}
+                  right={feeText(m)}
+                />
+              ))}
+            </div>
+            {dm === 'region' && (
+              <Field id="region" label={t.region} error={errors.region}>
+                <button type="button" className={`input select ${region >= 0 ? '' : 'is-placeholder'}`} onClick={() => setRegionSheet(true)}>
+                  <span>{region >= 0 && REGIONS[region] ? pick(REGIONS[region], lang) : t.choose_region}</span>
+                  <Icon name="down" size={18} />
+                </button>
+              </Field>
+            )}
+            <Field id="address" label={t.address} error={errors.address}>
+              <textarea
+                id="address"
+                className="input"
+                rows={2}
+                maxLength={300}
+                placeholder={dm === 'city' ? t.address_ph_city : t.address_ph_region}
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+              />
+            </Field>
+            <Field id="comment" label={t.comment}>
+              <textarea id="comment" className="input" rows={2} maxLength={500} placeholder={t.comment_ph} value={comment} onChange={(e) => setComment(e.target.value)} />
+            </Field>
+          </section>
 
-      <section className="card">
-        <h3 className="card-title">{t.payment}</h3>
-        <div className="radio-list">
-          {s.payments.cash && (
-            <RadioCard active={payMethod === 'cash'} onClick={() => setPay('cash')} icon={<Icon name="cash" />} title={t.cash} text={t.cash_d} />
-          )}
-          {onlineOk && (
-            <RadioCard active={payMethod === 'online'} onClick={() => setPay('online')} icon={<Icon name="card" />} title={s.payments.onlineLabel} text={t.online_d} />
-          )}
-        </div>
-        {!inTelegram && s.payments.online && s.payments.cash && (
-          <p className="pay-note">
-            <Icon name="info" size={16} />
-            <span>
-              {t.web_online_hint(s.payments.onlineLabel)}
-              {botLink && (
-                <>
-                  {' '}
-                  <a className="link-btn" href={botLink} target="_blank" rel="noopener noreferrer">
-                    {t.open_bot}
-                  </a>
-                </>
+          <section className="card">
+            <h3 className="card-title">{t.payment}</h3>
+            <div className="radio-list">
+              {s.payments.cash && (
+                <RadioCard active={payMethod === 'cash'} onClick={() => setPay('cash')} icon={<Icon name="cash" />} title={t.cash} text={t.cash_d} />
               )}
-            </span>
-          </p>
-        )}
-      </section>
+              {onlineOk && (
+                <RadioCard active={payMethod === 'online'} onClick={() => setPay('online')} icon={<Icon name="card" />} title={s.payments.onlineLabel} text={t.online_d} />
+              )}
+            </div>
+            {!inTelegram && s.payments.online && s.payments.cash && (
+              <p className="pay-note">
+                <Icon name="info" size={16} />
+                <span>
+                  {t.web_online_hint(s.payments.onlineLabel)}
+                  {botLink && (
+                    <>
+                      {' '}
+                      <a className="link-btn" href={botLink} target="_blank" rel="noopener noreferrer">
+                        {t.open_bot}
+                      </a>
+                    </>
+                  )}
+                </span>
+              </p>
+            )}
+          </section>
 
-      <section className="card">
-        <h3 className="card-title">{t.summary}</h3>
-        <div className="mini-lines">
-          {rows.map((r) => (
-            <div key={r.key} className="mini-line">
-              <span className="thumb">
-                <ProductMedia product={r.product!} color={r.color} />
-              </span>
-              <span className="mini-main">
-                <b>{pick(r.product!.name, lang)}</b>
-                <small>
-                  {[variantText(r.colorObj?.name, r.size, lang), `${r.qty} ${t.qty_short}`].filter(Boolean).join(' · ')}
-                </small>
-              </span>
-              <span className="mini-sum">{formatSum(r.product!.price * r.qty, lang)}</span>
-            </div>
-          ))}
         </div>
-        <div className="summary summary--flat">
-          <div className="sum-row">
-            <span>{t.goods}</span>
-            <span>{formatSum(subtotal, lang)}</span>
-          </div>
-          {discount > 0 && (
-            <div className="sum-row is-discount">
-              <span>
-                {t.discount} · {promo?.code}
-              </span>
-              <span>−{formatSum(discount, lang)}</span>
+
+        <aside className="split-side">
+          <section className="card">
+            <h3 className="card-title">{t.summary}</h3>
+            <div className="mini-lines">
+              {rows.map((r) => (
+                <div key={r.key} className="mini-line">
+                  <span className="thumb">
+                    <ProductMedia product={r.product!} color={r.color} />
+                  </span>
+                  <span className="mini-main">
+                    <b>{pick(r.product!.name, lang)}</b>
+                    <small>
+                      {[variantText(r.colorObj?.name, r.size, lang), `${r.qty} ${t.qty_short}`].filter(Boolean).join(' · ')}
+                    </small>
+                  </span>
+                  <span className="mini-sum">{formatSum(r.product!.price * r.qty, lang)}</span>
+                </div>
+              ))}
             </div>
-          )}
-          <div className="sum-row">
-            <span>{t.delivery}</span>
-            <span>{fee == null ? t.fee_operator : fee === 0 ? t.free : formatSum(fee, lang)}</span>
-          </div>
-          <div className="sum-row is-total">
-            <span>{t.total}</span>
-            <span>{formatSum(totals.total, lang)}</span>
-          </div>
-        </div>
-      </section>
+            <div className="summary summary--flat">
+              <div className="sum-row">
+                <span>{t.goods}</span>
+                <span>{formatSum(subtotal, lang)}</span>
+              </div>
+              {discount > 0 && (
+                <div className="sum-row is-discount">
+                  <span>
+                    {t.discount} · {promo?.code}
+                  </span>
+                  <span>−{formatSum(discount, lang)}</span>
+                </div>
+              )}
+              <div className="sum-row">
+                <span>{t.delivery}</span>
+                <span>{fee == null ? t.fee_operator : fee === 0 ? t.free : formatSum(fee, lang)}</span>
+              </div>
+              <div className="sum-row is-total">
+                <span>{t.total}</span>
+                <span>{formatSum(totals.total, lang)}</span>
+              </div>
+            </div>
+            {wide && <div className="split-go">{submitBtn}</div>}
+          </section>
+        </aside>
+      </div>
 
       <Sheet open={regionSheet} onClose={() => setRegionSheet(false)} title={t.choose_region}>
         <OptionList

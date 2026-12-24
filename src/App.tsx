@@ -1,8 +1,10 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { DeskHeader } from './components/DeskHeader';
 import { Icon, type IconName } from './components/Icons';
 import { Spinner, ToastHost } from './components/ui';
 import { useT } from './i18n';
 import { navigate, type StackEntry, type Tab, useNav } from './lib/router';
+import { useWide } from './lib/wide';
 import { haptic, onSystemSchemeChange, setChromeColors, startParam, systemScheme, useBackHandler, useSettingsButton } from './lib/telegram';
 import { Cart } from './screens/Cart';
 import { Catalog } from './screens/Catalog';
@@ -156,6 +158,7 @@ export default function App() {
   const theme = useStore((s) => s.theme);
   const lang = useStore((s) => s.lang);
   const [visited, setVisited] = useState<Set<Tab>>(() => new Set(['home']));
+  const wide = useWide();
 
   useEffect(() => applyTheme(theme), [theme]);
   useEffect(() => {
@@ -193,7 +196,7 @@ export default function App() {
           );
         })}
       </main>
-      <TabBar />
+      {wide ? <DeskHeader /> : <TabBar />}
       <StackView />
       <ToastHost />
     </div>

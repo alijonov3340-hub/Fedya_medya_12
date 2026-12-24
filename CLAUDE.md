@@ -22,6 +22,23 @@ Matnlarda do'konni "erkaklar kiyimi do'koni" deb yozmang.
   "Tasodifiy topilma" (`src/screens/Lucky.tsx`, "Barcha mahsulotlar" oldida): "Aylantirish" — mavjud mahsulotlar rasmlari ruletka
   kabi aylanib, bittasida to'xtaydi (Telegram'da tebranish, faqat ilovada, chegirma va'da qilinmaydi). Avvalgi "Yetkazib berish /
   Qulay to'lov / Ishonchli xizmat" bloki egasining iltimosi bilan olib tashlangan.
+  **Yetkazish va to'lov haqidagi ma'lumot bloki yo'q** (egasining iltimosi): mahsulot sahifasidagi "Peshku — kuryer /
+  Viloyatlarga — pochta / To'lov — naqd" kartasi va "Do'kon haqida"dagi "Yetkazib berish va to'lov" bo'limi olib tashlangan,
+  sahifa pastida (`SiteFooter`) ham yo'q — qaytarmang. Faqat buyurtma formasida (`Checkout.tsx`) manzil turi va to'lov
+  tanlovi qoladi (buyurtma uchun kerak).
+- **Kompyuter ko'rinishi (1024 px dan keng):** alohida sayt emas — o'sha ilova `@media (min-width: 1024px)` bilan
+  (`styles.css` oxiridagi blok, 1240 px dan yana keng). `src/lib/wide.ts` → `useWide()`/`isWide()` (matchMedia).
+  Pastki menyu o'rniga tepa menyu `src/components/DeskHeader.tsx` (belgi, "Katalog", qidiruv `#dk-q`, Sevimli/Savat/Profil
+  sonlari bilan); qidiruv matni umumiy — `src/lib/search.ts` (katalog ham shuni ishlatadi; tepadan yozilsa butun do'kon
+  bo'yicha qidiradi: `navigate.catalog({search: true})`, Esc — tozalash). Sahifa kengligi `--page` (1240 px; profil,
+  buyurtmalar kabi sahifalar 760 px), `.tabs`/`.layer` tepa menyu ostidan (`--dk-top`) boshlanadi. Bosh sahifa: 2 ta banner
+  yonma-yon, kategoriyalar plitka, qatorlar 4–5 ustun, ruletka gorizontal, pastda `src/components/SiteFooter.tsx`
+  (kategoriyalar, "Xaridorlarga", aloqa). Mahsulot sahifasi ikki ustun (galereya strelka va kichik rasmlar bilan, tugma
+  o'ng ustunda `.pdp-buy` — pastki panel yo'q), savat va rasmiylashtirish `.split` (chapda ro'yxat/forma, o'ngda jami va
+  tugma `.split-go`), oynalar (filtr, saralash) — ekran markazida. Telefon ko'rinishi o'zgarmagan.
+  **Telegram Desktop / macOS** (`tg.platform` `tdesktop|macos|unigram`, Bot API 8.0+): ilova ochilganda `requestFullscreen()`
+  (`telegram.ts` → `initTelegram`) — kichik oyna o'rniga butun ekran, kompyuter ko'rinishi chiqadi; tepada Telegram
+  tugmalari uchun joy `--tg-content-safe-area-inset-top` bilan qoladi.
 - **Sayt (Telegram'siz):** o'sha ilova oddiy brauzerda ham ishlaydi — buyurtma faqat naqd. Mijoz brauzer kaliti bilan tanilgan
   (`X-Web-Key`, localStorage `am:wk`; bazada faqat xeshi `order.web`, `userId = 0`). Chek adminlarga botda ("🌐 sayt").
   Mijoz "Chekni Telegram'da olish" → `/start w_<id>_<kod>` (kod = HMAC(bot tokeni, buyurtma ID)) — buyurtma uning Telegram'iga
@@ -50,7 +67,8 @@ Matnlarda do'konni "erkaklar kiyimi do'koni" deb yozmang.
   o'lcham/rang andozalari), `seed.ts` (boshlang'ich mahsulotlar, bo'limlar daraxti `TREE`, bannerlar, sozlamalar),
   `tree.ts` (bo'limlar daraxti: `buildTree`, `pathLabel`, `visibleCatalog`).
 - `src/` — React + Vite frontend: `App.tsx` (navigatsiya), `store.ts` (holat), `screens/` (mijoz ekranlari),
-  `components/`, `lib/` (`telegram.ts` — WebApp API, `api.ts`, `router.ts`), `admin/` (admin panel, alohida yuklanadi),
+  `components/` (kompyuterda `DeskHeader`, `SiteFooter`), `lib/` (`telegram.ts` — WebApp API, `api.ts`, `router.ts`,
+  `wide.ts` — kompyuter ekranimi, `search.ts` — umumiy qidiruv matni), `admin/` (admin panel, alohida yuklanadi),
   `i18n.ts` (tarjimalar), `styles.css` (dizayn tizimi).
 - `api/` — Vercel funksiyalari:
   - `app.ts` — katalog, buyurtma berish (narx serverda qayta hisoblanadi, `initData` imzosi yoki saytda `X-Web-Key` tekshiriladi),

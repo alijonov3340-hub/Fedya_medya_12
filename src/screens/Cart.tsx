@@ -7,6 +7,7 @@ import { Button, Empty, Price, Stepper } from '../components/ui';
 import { errorText, useT } from '../i18n';
 import { ApiError, api } from '../lib/api';
 import { navigate } from '../lib/router';
+import { useWide } from '../lib/wide';
 import { confirmDialog, haptic } from '../lib/telegram';
 import { type CartRow, cartRows, clearCart, promoDiscount, rowsSubtotal, setLineQty, setState, toast, useStore } from '../store';
 
@@ -157,6 +158,7 @@ export function Cart() {
   const cart = useStore((s) => s.cart);
   const catalog = useStore((s) => s.catalog);
   const promo = useStore((s) => s.promo);
+  const wide = useWide();
   const rows = useMemo(() => cartRows(cart, catalog), [cart, catalog]);
   const subtotal = rowsSubtotal(rows);
   const discount = promoDiscount(promo, subtotal);
@@ -187,16 +189,15 @@ export function Cart() {
     );
   }
 
+  const go = (
+    <Button block onClick={checkout} disabled={!catalog || !count}>
+      {t.checkout}
+      <span className="btn-sub">{formatSum(total, lang)}</span>
+    </Button>
+  );
+
   return (
-    <Screen
-      tab="cart"
-      bar={
-        <Button block onClick={checkout} disabled={!catalog || !count}>
-          {t.checkout}
-          <span className="btn-sub">{formatSum(total, lang)}</span>
-        </Button>
-      }
-    >
+    <Screen tab="cart" className="cart" bar={wide ? undefined : go}>
       <header className="page-head">
         <h1>{t.cart_title}</h1>
         <span className="page-count">{count}</span>
@@ -214,46 +215,51 @@ export function Cart() {
         </button>
       </header>
 
-      {freeFrom != null && hasFee && subtotal > 0 && (
-        <div className="free-bar">
-          <div className="free-text">
-            <Icon name="truck" size={18} />
-            {total >= freeFrom ? t.free_ok : t.free_left(formatSum(freeFrom - total, lang))}
-          </div>
-          <div className="free-track">
-            <i style={{ width: `${Math.min(100, (total / freeFrom) * 100)}%` }} />
-          </div>
-        </div>
-      )}
-
-      <div className="cart-lines">
-        {rows.map((r) => (
-          <CartLineView key={r.key} r={r} />
-        ))}
-      </div>
-
-      <div className="pad">
-        <PromoBox subtotal={subtotal} discount={discount} />
-        <div className="summary">
-          <div className="sum-row">
-            <span>{t.goods} ({count})</span>
-            <span>{formatSum(subtotal, lang)}</span>
-          </div>
-          {discount > 0 && (
-            <div className="sum-row is-discount">
-              <span>{t.discount}</span>
-              <span>−{formatSum(discount, lang)}</span>
+      <div className="split">
+        <div className="split-main">
+          {freeFrom != null && hasFee && subtotal > 0 && (
+            <div className="free-bar">
+              <div className="free-text">
+                <Icon name="truck" size={18} />
+                {total >= freeFrom ? t.free_ok : t.free_left(formatSum(freeFrom - total, lang))}
+              </div>
+              <div className="free-track">
+                <i style={{ width: `${Math.min(100, (total / freeFrom) * 100)}%` }} />
+              </div>
             </div>
           )}
-          <div className="sum-row is-muted">
-            <span>{t.delivery}</span>
-            <span>{t.delivery_next}</span>
-          </div>
-          <div className="sum-row is-total">
-            <span>{t.total}</span>
-            <span>{formatSum(total, lang)}</span>
+
+          <div className="cart-lines">
+            {rows.map((r) => (
+              <CartLineView key={r.key} r={r} />
+            ))}
           </div>
         </div>
+
+        <aside className="pad split-side">
+          <PromoBox subtotal={subtotal} discount={discount} />
+          <div className="summary">
+            <div className="sum-row">
+              <span>{t.goods} ({count})</span>
+              <span>{formatSum(subtotal, lang)}</span>
+            </div>
+            {discount > 0 && (
+              <div className="sum-row is-discount">
+                <span>{t.discount}</span>
+                <span>−{formatSum(discount, lang)}</span>
+              </div>
+            )}
+            <div className="sum-row is-muted">
+              <span>{t.delivery}</span>
+              <span>{t.delivery_next}</span>
+            </div>
+            <div className="sum-row is-total">
+              <span>{t.total}</span>
+              <span>{formatSum(total, lang)}</span>
+            </div>
+          </div>
+          {wide && <div className="split-go">{go}</div>}
+        </aside>
       </div>
     </Screen>
   );

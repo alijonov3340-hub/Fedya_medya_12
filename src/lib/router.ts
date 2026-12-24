@@ -21,6 +21,8 @@ export interface CatalogPreset {
   category?: string;
   collection?: Collection;
   focus?: boolean;
+  /** tepa menyudagi qidiruvdan: qidiruv matni saqlanadi */
+  search?: boolean;
   /** qaysi tabdan kelindi: katalogdan "orqaga" bosilganda o'sha tabga qaytadi */
   from?: Tab;
   key: number;
