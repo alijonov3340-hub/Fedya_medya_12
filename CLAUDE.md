@@ -18,7 +18,10 @@ Matnlarda do'konni "erkaklar kiyimi do'koni" deb yozmang.
   buyurtma formasi (Buxoro viloyati, Peshku tumani — kuryer; boshqa viloyatlar va Toshkent shahri — pochta), to'lov: naqd yoki onlayn (Telegram Payments → Click/Payme),
   "Mening buyurtmalarim" va buyurtma holati, yetkazib beruvchi ma'lumoti (qo'ng'iroq tugmasi bilan),
   "Buyurtmani oldim / Olmadim" tasdig'i (ilovada va bot tugmalarida), yetkazilgan buyurtmadagi mahsulotlarga baho (1–5 ★) va sharh,
-  aksiyalar (bosh sahifa kartasi, qolgan vaqt hisoblagichi, aksiya sahifasi).
+  aksiyalar (bosh sahifa kartasi, qolgan vaqt hisoblagichi, aksiya sahifasi),
+  "Tasodifiy topilma" (`src/screens/Lucky.tsx`, "Barcha mahsulotlar" oldida): "Aylantirish" — mavjud mahsulotlar rasmlari ruletka
+  kabi aylanib, bittasida to'xtaydi (Telegram'da tebranish, faqat ilovada, chegirma va'da qilinmaydi). Avvalgi "Yetkazib berish /
+  Qulay to'lov / Ishonchli xizmat" bloki egasining iltimosi bilan olib tashlangan.
 - **Sayt (Telegram'siz):** o'sha ilova oddiy brauzerda ham ishlaydi — buyurtma faqat naqd. Mijoz brauzer kaliti bilan tanilgan
   (`X-Web-Key`, localStorage `am:wk`; bazada faqat xeshi `order.web`, `userId = 0`). Chek adminlarga botda ("🌐 sayt").
   Mijoz "Chekni Telegram'da olish" → `/start w_<id>_<kod>` (kod = HMAC(bot tokeni, buyurtma ID)) — buyurtma uning Telegram'iga

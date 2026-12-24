@@ -276,6 +276,10 @@ Telegram ID'ingizni bilish uchun botga `/id` yozing. O'zgartirsangiz: **Deployme
 Bot xabarida **"🌐 sayt"** belgisi va **"Saytdan berilgan"** qatori bo'ladi. Xaridor chekni Telegram'da olsa,
 o'sha qatorda uning Telegram nomi chiqadi. Admin panelda ham buyurtma oddiy buyurtmalar qatorida turadi.
 
+**Bosh sahifadagi "Tasodifiy topilma" nima?**
+Mijozlar uchun o'yin: "Aylantirish" bosilsa, mahsulot rasmlari ruletka kabi aylanib, bittasida to'xtaydi —
+"Siz uchun topildi". U faqat sotuvda bor mahsulotlardan tanlaydi, chegirma yoki sovg'a va'da qilmaydi. Sozlash shart emas.
+
 **Mahsulot, narx, rasm, banner, telefon raqamni qanday o'zgartiraman?**
 Hammasi admin panelda (3-qadam). Kod o'zgartirish shart emas. O'zgarish darhol do'konda ko'rinadi.
 

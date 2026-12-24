@@ -1492,53 +1492,270 @@ p {
   color: var(--text-2);
 }
 
-.perks {
-  display: grid;
-  gap: 1px;
-  margin: 36px var(--gutter) 0;
+.lucky {
+  /* "Tasodifiy topilma" — ruletka: mahsulot rasmlari aylanib, bittasida to'xtaydi (src/screens/Lucky.tsx) */
+  --lucky-ink: #f6efe2;
+  --lucky-gold: #d9b878;
+  position: relative;
+  margin: 32px var(--gutter) 0;
+  padding: 22px 0 18px;
   border-radius: var(--r-lg);
   overflow: hidden;
-  background: var(--line);
-  border: 1px solid var(--line);
+  isolation: isolate;
+  background: radial-gradient(130% 120% at 100% 0%, #5a4a30 0%, #1d1a16 52%, #121110 100%);
+  color: var(--lucky-ink);
+  box-shadow: 0 14px 40px rgba(18, 17, 16, 0.18);
 }
 
-@media (min-width: 700px) {
-  .perks {
-    grid-template-columns: repeat(3, 1fr);
+[data-theme='dark'] .lucky {
+  box-shadow: inset 0 0 0 1px rgba(217, 184, 120, 0.16);
+}
+
+.lucky::before {
+  /* katta so'roq belgisi — fon bezagi */
+  content: '?';
+  position: absolute;
+  right: 4px;
+  top: -58px;
+  z-index: -1;
+  font-family: var(--font-display);
+  font-size: 230px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--lucky-gold);
+  opacity: 0.08;
+}
+
+.lucky-head {
+  padding: 0 20px;
+}
+
+.lucky-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lucky-gold);
+}
+
+.lucky-title {
+  margin: 6px 0 0;
+  font-family: var(--font-display);
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.lucky-text {
+  margin: 6px 0 0;
+  max-width: 34ch;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: rgba(246, 239, 226, 0.72);
+}
+
+.lucky-reel {
+  position: relative;
+  height: 132px;
+  margin-top: 16px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%);
+}
+
+.lucky-strip {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  display: flex;
+  gap: 10px;
+  will-change: transform;
+}
+
+.lucky-tile {
+  position: relative;
+  flex: none;
+  width: 84px;
+  height: 104px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(246, 239, 226, 0.08);
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1),
+    box-shadow 0.35s ease;
+}
+
+.lucky.is-done .lucky-tile:not(.is-win) {
+  opacity: 0.32;
+}
+
+.lucky-tile.is-win {
+  z-index: 1;
+  cursor: pointer;
+  transform: scale(1.12);
+  box-shadow:
+    0 0 0 2px var(--lucky-gold),
+    0 4px 12px rgba(217, 184, 120, 0.3);
+}
+
+.lucky-frame {
+  /* markazdagi oltin ramka — ko'rsatkich */
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  width: 92px;
+  height: 112px;
+  margin-left: -46px;
+  border-radius: 20px;
+  box-shadow:
+    inset 0 0 0 2px rgba(217, 184, 120, 0.9),
+    0 0 9px rgba(217, 184, 120, 0.22);
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.lucky-frame::before,
+.lucky-frame::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 0;
+  height: 0;
+  margin-left: -7px;
+  border: 7px solid transparent;
+}
+
+.lucky-frame::before {
+  top: -8px;
+  border-top-color: var(--lucky-gold);
+}
+
+.lucky-frame::after {
+  bottom: -8px;
+  border-bottom-color: var(--lucky-gold);
+}
+
+.lucky.is-done .lucky-frame {
+  opacity: 0;
+}
+
+.lucky-q {
+  /* aylanishdan oldin markazdagi sir */
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  width: 84px;
+  height: 104px;
+  margin-left: -42px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: rgba(18, 17, 16, 0.62);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  font-family: var(--font-display);
+  font-size: 46px;
+  font-weight: 600;
+  color: var(--lucky-gold);
+  pointer-events: none;
+  animation: luckyPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes luckyPulse {
+  50% {
+    box-shadow: 0 0 0 6px rgba(217, 184, 120, 0.12);
   }
 }
 
-.perk {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px;
-  background: var(--surface);
+.lucky-result {
+  min-height: 0;
+  padding: 0 20px;
+  text-align: center;
 }
 
-.perk-icon {
-  width: 46px;
-  height: 46px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 15px;
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.perk b {
+.lucky-found {
   display: block;
-  font-size: 14.5px;
+  margin-top: 6px;
+  font-size: 11.5px;
   font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--lucky-gold);
+  animation: luckyIn 0.4s ease both;
 }
 
-.perk small {
-  display: block;
-  margin-top: 1px;
-  font-size: 12.5px;
-  color: var(--text-2);
-  line-height: 1.35;
+.lucky-name {
+  display: -webkit-box;
+  max-width: 100%;
+  margin: 4px auto 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--lucky-ink);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  cursor: pointer;
+  animation: luckyIn 0.4s 0.05s ease both;
+}
+
+.lucky-result .price {
+  justify-content: center;
+  animation: luckyIn 0.4s 0.1s ease both;
+}
+
+.lucky .price b {
+  color: var(--lucky-ink);
+}
+
+.lucky .price b.is-sale {
+  color: #ff9c86;
+}
+
+.lucky .price s {
+  color: rgba(246, 239, 226, 0.5);
+}
+
+@keyframes luckyIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.lucky-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 0 20px;
+}
+
+.lucky-actions .btn {
+  flex: 1;
+}
+
+.lucky-actions .btn--outline {
+  color: var(--lucky-ink);
+  box-shadow: inset 0 0 0 1.5px rgba(246, 239, 226, 0.26);
+}
+
+.lucky-actions .btn--gold:disabled {
+  opacity: 0.75;
+}
+
+@media (min-width: 700px) {
+  .lucky-text {
+    max-width: 48ch;
+  }
 }
 
 .home-foot {

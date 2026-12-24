@@ -13,6 +13,7 @@ import { navigate } from '../lib/router';
 import { haptic, openExternal, openTgLink, tgUser } from '../lib/telegram';
 import { loadCatalog, useStore } from '../store';
 import { CatVisual, catLook, openSearch } from './Catalog';
+import { LuckyPick } from './Lucky';
 import { HomeSales } from './Sale';
 
 export function runBannerAction(b: Banner) {
@@ -137,34 +138,6 @@ function Categories() {
   );
 }
 
-function Perks() {
-  const t = useT();
-  const lang = useStore((st) => st.lang);
-  const s = useStore((st) => st.catalog?.settings);
-  if (!s) return null;
-  const pay = [s.payments.cash ? t.cash : '', s.payments.online ? s.payments.onlineLabel : ''].filter(Boolean).join(' · ');
-  const del = s.delivery;
-  const delText =
-    del.city.enabled && del.region.enabled ? t.perk_delivery_d : del.city.enabled ? `${t.delivery_city} — ${t.by_courier.toLowerCase()}` : `${t.delivery_region} — ${t.by_post.toLowerCase()}`;
-  const free = del.freeFrom != null ? ` · ${t.free_from(formatSum(del.freeFrom, lang))}` : '';
-  return (
-    <div className="perks">
-      <div className="perk">
-        <span className="perk-icon"><Icon name="truck" /></span>
-        <span><b>{t.perk_delivery}</b><small>{delText}{free}</small></span>
-      </div>
-      <div className="perk">
-        <span className="perk-icon"><Icon name="wallet" /></span>
-        <span><b>{t.perk_pay}</b><small>{pay}</small></span>
-      </div>
-      <div className="perk">
-        <span className="perk-icon"><Icon name="shield" /></span>
-        <span><b>{t.perk_trust}</b><small>{t.perk_trust_d}</small></span>
-      </div>
-    </div>
-  );
-}
-
 export function Home() {
   const t = useT();
   const lang = useStore((s) => s.lang);
@@ -255,13 +228,13 @@ export function Home() {
               <ProductRail products={data.recent} />
             </section>
           )}
+          <LuckyPick />
           <section className="section">
             <SectionHead title={t.all_products} />
             <div className="pad">
               <ProductGrid products={data.all} />
             </div>
           </section>
-          <Perks />
           <footer className="home-foot">
             <span className="brand-name">{s?.shopName}</span>
             {s?.phone && <span>{s.phone}</span>}
