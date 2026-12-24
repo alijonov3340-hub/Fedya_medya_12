@@ -96,34 +96,26 @@ function greeting(lang: Lang, name: string, s: Awaited<ReturnType<typeof loadSet
   const shop = s?.stored.shopName || 'Alif Market';
   // shior oxiridagi nuqta/undov olib tashlanadi — gap ichida keladi
   const tag = s ? pick(s.stored.tagline, lang).trim().replace(/[.!]+$/, '') : '';
-  const city = s?.stored.delivery.city.enabled !== false;
-  const region = s?.stored.delivery.region.enabled !== false;
-  const online = !!s?.pub.payments.online;
+  // yetkazish va to'lov qatorlari yo'q — egasining iltimosi (do'kon tanishtiruvi qisqa bo'lsin)
   const L = {
     uz: {
       hi: `Assalomu alaykum, ${name}! 👋`,
       // shior har xil bo'lishi mumkin — "...ga" qo'shimchasi faqat do'kon nomiga qo'yiladi
       intro: tag ? `<b>${esc(shop)}</b> — ${esc(tag)}. Xush kelibsiz!` : `<b>${esc(shop)}</b>ga xush kelibsiz!`,
-      d: [city && "🚚 Peshku tumani bo'ylab kuryer orqali yetkazib berish", region && '📮 Viloyatlarga pochta orqali'],
-      p: online ? `💳 ${esc(s?.pub.payments.onlineLabel || 'Click / Payme')} yoki naqd to'lov` : "💵 To'lov — mahsulotni qabul qilganda",
       end: "Do'konni ochish uchun pastdagi tugmani bosing 👇",
     },
     ru: {
       hi: `Здравствуйте, ${name}! 👋`,
       intro: tag ? `<b>${esc(shop)}</b> — ${esc(tag)}. Добро пожаловать!` : `Добро пожаловать в <b>${esc(shop)}</b>!`,
-      d: [city && '🚚 Доставка курьером по Пешкунскому району', region && '📮 В регионы — почтой'],
-      p: online ? `💳 Оплата ${esc(s?.pub.payments.onlineLabel || 'Click / Payme')} или наличными` : '💵 Оплата при получении',
       end: 'Нажмите кнопку ниже, чтобы открыть магазин 👇',
     },
     en: {
       hi: `Hello, ${name}! 👋`,
       intro: tag ? `<b>${esc(shop)}</b> — ${esc(tag)}. Welcome!` : `Welcome to <b>${esc(shop)}</b>!`,
-      d: [city && '🚚 Courier delivery in Peshku district', region && '📮 Regions — by post'],
-      p: online ? `💳 Pay with ${esc(s?.pub.payments.onlineLabel || 'Click / Payme')} or cash` : '💵 Pay on delivery',
       end: 'Tap the button below to open the store 👇',
     },
   }[lang];
-  return [L.hi, '', L.intro, '', ...L.d.filter(Boolean), L.p, '', L.end, s?.stored.phone ? `📞 ${esc(s.stored.phone)}` : '']
+  return [L.hi, '', L.intro, '', L.end, s?.stored.phone ? `📞 ${esc(s.stored.phone)}` : '']
     .filter((x, i, a) => x !== '' || (i > 0 && a[i - 1] !== ''))
     .join('\n')
     .trim();

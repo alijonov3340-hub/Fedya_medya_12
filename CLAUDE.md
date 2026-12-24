@@ -76,9 +76,10 @@ Matnlarda do'konni "erkaklar kiyimi do'koni" deb yozmang.
     `diag.ts` (rasm yuklash diagnostikasi: soni va oxirgi xatolar, `/api/setup` da ko'rinadi), `setup.ts` (botni avtomatik sozlash),
     `flow.ts` (holat o'zgargach: admin xabarlari va mijoz xabari; yetkazib beruvchi; mijoz tasdig'i).
 - Production'da bot har yangi deploydan keyingi birinchi so'rovda o'zi ulanadi (webhook, "Do'kon" menyu tugmasi,
-  buyruqlar, tavsif). Preview deploylarda bot ulanmaydi. Bot tavsifi (`setup.ts` → `setBotDescriptions`: nom, shior, yetkazish,
-  to'lov — onlayn to'lov o'chiq bo'lsa "To'lov — mahsulotni qabul qilganda") admin panelda shular o'zgarsa ham yangilanadi.
-  `/start` salomlashuvi: shior bo'lsa "<b>Alif Market</b> — <shior>. Xush kelibsiz!". Botning rasmi yo'q bo'lsa, bir marta do'kon belgisi qo'yiladi
+  buyruqlar, tavsif). Preview deploylarda bot ulanmaydi. Bot tavsifi (`setup.ts` → `setBotDescriptions`: nom, shior, nima
+  sotiladi) admin panelda nom yoki shior o'zgarsa ham yangilanadi. `/start` salomlashuvi: shior bo'lsa
+  "<b>Alif Market</b> — <shior>. Xush kelibsiz!", keyin "Do'konni ochish..." va telefon.
+  Salomlashuvda ham, bot tavsifida ham yetkazish (kuryer/pochta) va to'lov qatorlari **yo'q** — egasi olib tashlashni so'ragan. Botning rasmi yo'q bo'lsa, bir marta do'kon belgisi qo'yiladi
   (`public/brand/bot-avatar-v1.jpg`, Playfair Display + Manrope, OFL; `setMyProfilePhoto`); egasining rasmiga tegilmaydi
   (`kv` → `bot.avatar`: `v1` | `own`).
 - Eski bot (`OLD_BOT_TOKEN` yoki admin panel → Bot → "Eski bot", POST `bot.legacy` {token | remove} — `getMe` bilan
@@ -122,7 +123,12 @@ menyusidan va tahrirlash sahifasidan ham ochiladi). Bazada: `kv` → `channel` (
 qo'shgan bo'lsa va boshqa kanal ulanmagan bo'lsa — avtomatik); yoki admin kanal postini botga forward qilsa (yopiq kanallar);
 yoki Vercel'dagi `SHOP_CHANNEL` (bot sozlanganda, har qiymat uchun bir marta — `kv` → `channel:env`; panelda uzilsa qayta ulanmaydi,
 ulanmasa keyingi sozlashda yana urinadi). `/api/setup` kanal nomi va holatini ko'rsatadi.
-Webhook `allowed_updates` da `my_chat_member` bor (setup versiyasi 6). Huquq olinsa — `error: 'not_admin'` va adminlarga xabar.
+Webhook `allowed_updates` da `my_chat_member` bor (setup versiyasi 6).
+Kanal "yuzi" (setup versiyasi 8, `channelProfileOnce`): bot sozlanganda ulangan kanalga **bir marta** tavsif (`channelDescription`:
+nom — shior, nima sotiladi, "🛒 Buyurtma berish: @bot", ≤ 255 belgi, yetkazish/to'lovsiz) va logo (`public/brand/bot-avatar-v1.jpg`,
+`setChatPhoto`) qo'yiladi; `kv` → `channel:profile` {tag:'v1', chat, desc, photo: 'ok' | 'no_rights' | xato}. Botda
+"Kanal ma'lumotlarini o'zgartirish" (`can_change_info`) huquqi bo'lmasa — keyingi sozlashda (yoki `/api/setup` ochilganda) faqat
+o'tmagan qismi qayta urinadi; ikkalasi qo'yilgach boshqa tegilmaydi (egasi Telegram'da o'zi o'zgartiradi). `/api/setup` → `channel.profile`. Huquq olinsa — `error: 'not_admin'` va adminlarga xabar.
 Post: rasm (`sendPhoto` URL bilan; rad etilsa — rasm yuklab fayl qilib; bo'lmasa — matn), matn belgilash `*qalin*`, `~chizilgan~`
 (`postSegments` → `<b>`/`<s>`, qolgani esc), 1000 belgigacha (`POST_MAX`), tugmalar faqat URL: "Buyurtma berish" →
 `t.me/<bot>?start=p_<id>` (asosiy Mini App yoqilgan bo'lsa `startapp`), "Do'konga o'tish". Til: uz/ru/en.

@@ -7,12 +7,15 @@
  * Bazada: kv → `channel` (ulangan kanal), kv → `channel:posts` (postlar).
  * Vercel'dagi SHOP_CHANNEL (masalan @alifmarket_uz) — bot sozlanganda kanal shu manzilga bir marta ulanadi
  * (har qiymat uchun bir marta, kv → `channel:env`; keyin panelda uzilsa yoki almashtirilsa — qayta ulanmaydi).
+ * Kanal "yuzi": bot sozlanganda ulangan kanalga bir marta tavsif va do'kon logosi qo'yiladi (kv → `channel:profile`).
  */
 import crypto from 'node:crypto';
 import { POST_MAX, postButtons, postLength, postSegments, postText } from '../../shared/post.js';
 import type { Lang, Product } from '../../shared/types.js';
 import { type Db, kvGet, kvSet } from './db.js';
-import { type BotState, getProduct } from './data.js';
+import { type BotState, getProduct, loadSettings } from './data.js';
+import { SHOP_TEXT } from '../../shared/seed.js';
+import { pick } from '../../shared/shop.js';
 import { HttpError } from './http.js';
 import { absImage } from './pay.js';
 import { esc, isHttps, tg, TgError, tgUpload } from './tg.js';
@@ -104,6 +107,83 @@ export async function connectEnvChannel(d: Db): Promise<string | null> {
   } catch (e) {
     return `Kanal (${ref}) ulanmadi: ${e instanceof HttpError ? e.code : (e as Error).message}`;
   }
+}
+
+/** Kanal tavsifi va logosi — bir marta (belgi `tag`); egasi keyin Telegram'da o'zgartirsa, tegilmaydi */
+const PROFILE = { tag: 'v1', logo: '/brand/bot-avatar-v1.jpg' };
+/** Telegram: kanal tavsifi 255 belgigacha */
+const DESC_MAX = 255;
+
+export interface ChannelProfile {
+  tag: string;
+  chat: number;
+  /** 'ok' | 'no_rights' | xato matni */
+  desc: string;
+  photo: string;
+  at: number;
+}
+
+export const getChannelProfile = (d: Db) => kvGet<ChannelProfile | null>(d, 'channel:profile', null);
+
+/** Kanal tavsifi: do'kon nomi va shiori, nima sotiladi, buyurtma uchun bot (yetkazish va to'lov yozilmaydi) */
+export function channelDescription(shop: string, tagline: string, bot?: string): string {
+  const head = `🛍 ${shop} — ${tagline.trim().replace(/[.!]+$/, '')}.`;
+  const what = "Elektronika, maishiy texnika, kiyim-kechak, poyabzal, uy-ro'zg'or buyumlari va boshqalar.";
+  const news = 'Yangi mahsulotlar, aksiyalar va chegirmalar — shu kanalda.';
+  const order = bot ? `🛒 Buyurtma berish: @${bot}` : '';
+  const join = (parts: string[]) => parts.filter(Boolean).join('\n\n');
+  for (const v of [join([head, `${what} ${news}`, order]), join([head, what, order]), join([head, order])]) {
+    if (v.length <= DESC_MAX) return v;
+  }
+  return head.slice(0, DESC_MAX);
+}
+
+/**
+ * Ulangan kanalga tavsif va logoni bir marta qo'yadi (bot sozlanganda chaqiriladi). Ikkalasi qo'yilgach — boshqa urinilmaydi;
+ * biri o'tmasa (masalan, botda "Kanal ma'lumotlarini o'zgartirish" huquqi yo'q) — keyingi sozlashda faqat o'sha qism qayta urinadi.
+ */
+export async function channelProfileOnce(d: Db, base: string, bot?: string): Promise<string | null> {
+  const ch = await getChannel(d);
+  if (!ch || ch.error) return null;
+  const prev = await getChannelProfile(d);
+  if (prev?.tag === PROFILE.tag && prev.desc === 'ok' && prev.photo === 'ok') return null;
+  const same = prev?.tag === PROFILE.tag && prev.chat === ch.id;
+  const res: ChannelProfile = { tag: PROFILE.tag, chat: ch.id, desc: same ? prev.desc : '', photo: same ? prev.photo : '', at: Date.now() };
+  const fail = (e: unknown) => (rightsError(e) ? 'no_rights' : ((e as Error).message || 'xato').slice(0, 120));
+  let rights = true;
+  try {
+    const m = await tg<{ status: string; can_change_info?: boolean }>('getChatMember', { chat_id: ch.id, user_id: await botId(d) });
+    rights = m.status === 'creator' || (m.status === 'administrator' && m.can_change_info !== false);
+  } catch (e) {
+    if (rightsError(e)) rights = false;
+  }
+  if (!rights) {
+    if (res.desc !== 'ok') res.desc = 'no_rights';
+    if (res.photo !== 'ok') res.photo = 'no_rights';
+  } else {
+    if (res.desc !== 'ok') {
+      const s = await loadSettings(d);
+      const text = channelDescription(s.stored.shopName || 'Alif Market', pick(s.stored.tagline, 'uz') || SHOP_TEXT.tagline.uz, bot);
+      res.desc = await tg('setChatDescription', { chat_id: ch.id, description: text }).then(
+        () => 'ok',
+        (e) => (e instanceof TgError && /not modified/i.test(e.description) ? 'ok' : fail(e)),
+      );
+    }
+    if (res.photo !== 'ok') {
+      try {
+        const file = await fetch(base + PROFILE.logo, { signal: AbortSignal.timeout(8000) });
+        if (!file.ok) throw new Error(`logo topilmadi (${file.status})`);
+        const data = new Blob([await file.arrayBuffer()], { type: 'image/jpeg' });
+        await tgUpload('setChatPhoto', { chat_id: String(ch.id) }, { photo: { data, name: 'logo.jpg' } });
+        res.photo = 'ok';
+      } catch (e) {
+        res.photo = fail(e);
+      }
+    }
+  }
+  await kvSet(d, 'channel:profile', res);
+  const word = (v: string) => (v === 'ok' ? "qo'yildi" : v === 'no_rights' ? "qo'yilmadi — botda «Kanal ma'lumotlarini o'zgartirish» huquqi yo'q" : `qo'yilmadi: ${v}`);
+  return `Kanal tavsifi ${word(res.desc)}; kanal logosi ${word(res.photo)}`;
 }
 
 export async function markChannelError(d: Db, chatId: number, error: string | null) {

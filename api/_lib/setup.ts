@@ -9,9 +9,10 @@ import { type BotState, loadSettings } from './data.js';
 import { appUrl, botToken, oldBotToken, tg, tgUpload, tgWith, webhookSecret } from './tg.js';
 import { SHOP_TEXT } from '../../shared/seed.js';
 import { pick } from '../../shared/shop.js';
-import { connectEnvChannel } from './channel.js';
+import { channelProfileOnce, connectEnvChannel } from './channel.js';
 
-const SETUP_VERSION = 7; // 6: webhook my_chat_member ham oladi (bot kanalga admin qilinganini bilish uchun); 7: tavsif — ommaviy bozor
+const SETUP_VERSION = 8; // 6: webhook my_chat_member ham oladi (bot kanalga admin qilinganini bilish uchun); 7: tavsif — ommaviy bozor;
+// 8: tavsifda yetkazish/to'lov qatorlari yo'q, kanalga tavsif va logo (bir marta)
 /** Botga qo'yiladigan do'kon rasmi (public/brand). Almashsa — nomini ham o'zgartiring (-v2). */
 const AVATAR = { tag: 'v1', path: '/brand/bot-avatar-v1.jpg' };
 let checkedThisInstance = false;
@@ -127,6 +128,9 @@ export async function setupBot(d: Db | null, url: string, force: boolean) {
     // Vercel'dagi SHOP_CHANNEL — do'kon kanali (bir marta)
     const ch = d ? await connectEnvChannel(d).catch((e) => `Kanal ulanmadi: ${(e as Error).message}`) : null;
     if (ch) steps.push(ch);
+    // kanalga tavsif va do'kon logosi — bir marta
+    const prof = d ? await channelProfileOnce(d, url, me.username).catch((e) => `Kanal tavsifi/logosi: ${(e as Error).message}`) : null;
+    if (prof) steps.push(prof);
     return { ok: true, steps, bot: next, force };
   } catch (e) {
     const error = (e as Error).message;
@@ -136,44 +140,34 @@ export async function setupBot(d: Db | null, url: string, force: boolean) {
 }
 
 /**
- * Bot profilidagi tavsif (uz/ru/en): do'kon nomi, shiori, yetkazish va to'lov usullari sozlamalardan.
- * Bot sozlanganda va admin panelda do'kon nomi, shiori yoki to'lov o'zgarganda yangilanadi.
+ * Bot profilidagi tavsif (uz/ru/en): do'kon nomi va shiori sozlamalardan (yetkazish va to'lov qatorlari yo'q).
+ * Bot sozlanganda va admin panelda do'kon nomi yoki shiori o'zgarganda yangilanadi.
  */
 export async function setBotDescriptions(d: Db | null) {
   const s = d ? await loadSettings(d) : null;
   const shop = s?.stored.shopName || 'Alif Market';
   const tag = (l: 'uz' | 'ru' | 'en') => (s ? pick(s.stored.tagline, l).trim().replace(/[.!]+$/, '') : '') || pick(SHOP_TEXT.tagline, l);
-  const online = !!s?.pub.payments.online;
-  const city = s?.stored.delivery.city.enabled !== false;
-  const region = s?.stored.delivery.region.enabled !== false;
   const lines = {
     uz: {
-      short: 'Onlayn buyurtma va yetkazib berish.',
-      cat: "🛍 Ko'p turdagi mahsulotlar, qulay qidiruv va filtrlar",
-      del: [city && "Peshku tumani bo'ylab kuryer", region && 'viloyatlarga pochta'].filter(Boolean).join(', '),
-      pay: online ? "💳 Onlayn yoki naqd to'lov" : "💵 To'lov — mahsulotni qabul qilganda",
-      go: '«Start» ni bosing va do\'konni oching!',
+      short: 'Onlayn buyurtma bering.',
+      body: "🛍 Elektronika, texnika, kiyim-kechak, uy-ro'zg'or buyumlari va boshqalar\n🔎 Qulay qidiruv va filtrlar",
+      go: "«Start» ni bosing va do'konni oching!",
     },
     ru: {
-      short: 'Онлайн-заказ и доставка.',
-      cat: '🛍 Множество товаров, удобный поиск и фильтры',
-      del: [city && 'курьером по Пешкунскому району', region && 'в регионы — почтой'].filter(Boolean).join(', '),
-      pay: online ? '💳 Онлайн-оплата или наличными' : '💵 Оплата при получении',
+      short: 'Заказывайте онлайн.',
+      body: '🛍 Электроника, техника, одежда, товары для дома и многое другое\n🔎 Удобный поиск и фильтры',
       go: 'Нажмите «Старт» и откройте магазин!',
     },
     en: {
-      short: 'Order online with delivery.',
-      cat: '🛍 Lots of products, easy search and filters',
-      del: [city && 'courier in Peshku district', region && 'regions by post'].filter(Boolean).join(', '),
-      pay: online ? '💳 Pay online or cash' : '💵 Pay on delivery',
+      short: 'Order online.',
+      body: '🛍 Electronics, appliances, clothing, home goods and more\n🔎 Easy search and filters',
       go: 'Tap “Start” to open the store!',
     },
   };
   const desc: Record<string, [string, string]> = {};
   for (const l of ['uz', 'ru', 'en'] as const) {
     const x = lines[l];
-    const body = [x.cat, x.del && `🚚 ${x.del.charAt(0).toUpperCase()}${x.del.slice(1)}`, x.pay].filter(Boolean).join('\n');
-    desc[l === 'uz' ? '' : l] = [`${shop} — ${tag(l)}. ${x.short}`, `${shop} — ${tag(l)}.\n\n${body}\n\n${x.go}`];
+    desc[l === 'uz' ? '' : l] = [`${shop} — ${tag(l)}. ${x.short}`, `${shop} — ${tag(l)}.\n\n${x.body}\n\n${x.go}`];
   }
   desc.uz = desc[''];
   for (const [lang, [short, long]] of Object.entries(desc)) {

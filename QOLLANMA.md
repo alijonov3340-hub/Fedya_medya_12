@@ -55,6 +55,7 @@ Admin panel ilovaning ichida. Uni faqat adminlar ko'radi (siz — asosiy adminsi
 **Birinchi qilinadigan ishlar:**
 1. **Sozlamalar** — do'kon shiori (hozir: "Hamma narsa bor onlayn bozor" — bot salomlashuvida, bot tavsifida va ilova
    tepasida chiqadi; o'zgartirsangiz, bot tavsifi ham o'zi yangilanadi), "Do'kon haqida" matni,
+   (botning salomlashuvida yetkazish va to'lov haqida qatorlar yo'q — ular buyurtma berishda ko'rinadi)
    telefon raqam, ish vaqti, manzil, Instagram/Telegram, yetkazib berish narxlari
    (Peshku tumani bo'ylab — kuryer va viloyatlarga — pochta: "Kelishiladi", "Belgilangan" summa yoki "Bepul"),
    katta xaridda bepul yetkazish. Oxirida **Saqlash**.
@@ -111,6 +112,9 @@ Admin panel ilovaning ichida. Uni faqat adminlar ko'radi (siz — asosiy adminsi
      («Xabar joylash» ruxsati yoqilgan bo'lsin). Keyin Admin panel → **Telegram kanal** → kanal manzilini yozing
      (masalan `@alifmarket_uz`) → **Ulash**. Kanal yopiq bo'lsa (manzili yo'q) — kanaldagi istalgan postni botga forward qiling.
      Botni kanalga endi admin qilsangiz, kanal o'zi ulanadi va bot sizga "✅ kanali do'konga ulandi" deb yozadi.
+   - *Kanal tavsifi va logosi:* bot ulangan kanalga **bir marta** o'zi qo'yadi (do'kon logosi va "Hamma narsa bor onlayn bozor"
+     tavsifi). Buning uchun botda **«Kanal ma'lumotlarini o'zgartirish»** ruxsati yoqilgan bo'lishi kerak. Keyin tavsif yoki
+     rasmni o'zingiz Telegram'da o'zgartirsangiz — bot unga boshqa tegmaydi.
    - *Post joylash:* **Mahsulotlar** → mahsulot yonidagi **⋯** → **"Telegram kanalga joylash"** (yoki mahsulot sahifasining
      pastidagi tugma, yoki **Telegram kanal** → **Mahsulot tanlash**). Oynada tilni (o'zbekcha/ruscha/inglizcha) va rasmni tanlang,
      matnni xohlasangiz o'zgartiring: `*so'z*` — **qalin**, `~so'z~` — ~~ustidan chizilgan~~ (eski narx uchun).

@@ -10,7 +10,7 @@ import { type BotState, dbAdmins, loadSettings, paymentToken } from './_lib/data
 import { getUploadDiag, type UploadDiag } from './_lib/diag.js';
 import { blobEnabled } from './_lib/media.js';
 import { legacyToken, setupBot } from './_lib/setup.js';
-import { getChannel } from './_lib/channel.js';
+import { getChannel, getChannelProfile } from './_lib/channel.js';
 import { appUrl, botToken, envAdminChats, esc, tg } from './_lib/tg.js';
 
 const row = (ok: boolean | null, title: string, detail: string) =>
@@ -66,7 +66,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       : null;
     // do'kon kanali (ochiq ma'lumot: nomi va manzili)
     const ch = await getChannel(d);
-    out.channel = ch ? { title: ch.title, username: ch.username || null, error: ch.error || null } : null;
+    const prof = ch ? await getChannelProfile(d) : null;
+    out.channel = ch
+      ? {
+          title: ch.title,
+          username: ch.username || null,
+          error: ch.error || null,
+          profile: prof && prof.chat === ch.id ? { description: prof.desc, photo: prof.photo } : null,
+        }
+      : null;
     // Rasm yuklash: nechtasi yuklandi va oxirgi xatolar (shaxsiy ma'lumotsiz)
     out.uploads = await getUploadDiag(d);
   }
@@ -76,7 +84,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const w = out.webhook as { url?: string; lastError?: string | null; error?: string } | undefined;
   const pay = out.payments as { online: boolean; token: boolean } | undefined;
   const up = out.uploads as UploadDiag | undefined;
-  const ch = out.channel as { title: string; username: string | null; error: string | null } | null | undefined;
+  const ch = out.channel as
+    | { title: string; username: string | null; error: string | null; profile: { description: string; photo: string } | null }
+    | null
+    | undefined;
+  const profWord = (v: string) => (v === 'ok' ? 'bor' : v === 'no_rights' ? "botda huquq yo'q" : v || '—');
+  const profText = ch?.profile ? ` · tavsif: ${profWord(ch.profile.description)}, logo: ${profWord(ch.profile.photo)}` : '';
   const tashkent = (iso: string) =>
     new Date(iso).toLocaleString('ru-RU', { timeZone: 'Asia/Tashkent', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const upDetail = up
@@ -98,7 +111,7 @@ small{color:#77716a}code{background:#f1efe9;padding:1px 6px;border-radius:6px}
 ${row(!!out.botToken, 'Bot tokeni', out.botToken ? 'Vercel sozlamalarida bor (BOT_TOKEN)' : "Yo'q — Vercel → Settings → Environment Variables → BOT_TOKEN qo'shing va Redeploy qiling")}
 ${row(setup ? setup.ok : null, 'Botni ulash', setup ? (setup.ok ? setup.steps.map(esc).join('<br>') : esc(('error' in setup && setup.error) || 'xato')) : "Yaqinda bajarilgan — 20 soniyadan keyin qayta urinib ko'ring")}
 ${row(w ? !w.error && !w.lastError && !!w.url : null, 'Webhook', w ? esc(w.error || (w.lastError ? `Oxirgi xato: ${w.lastError}` : w.url || "o'rnatilmagan")) : '—')}
-${ch ? row(!ch.error, 'Telegram kanal', esc(`${ch.title}${ch.username ? ` (@${ch.username})` : ''}${ch.error ? ' — bot kanalda admin emas' : ''}`)) : ''}
+${ch ? row(!ch.error, 'Telegram kanal', esc(`${ch.title}${ch.username ? ` (@${ch.username})` : ''}${ch.error ? ' — bot kanalda admin emas' : ''}${profText}`)) : ''}
 ${legacy.token ? row(bot?.legacy ? !bot.legacy.error : null, 'Eski bot', bot?.legacy ? esc(bot.legacy.error ? `Xato: ${bot.legacy.error}` : `@${bot.legacy.username} — "yangi botga ko'chdi" deb javob beradi`) : '—') : ''}
 ${row(bot ? !!bot.mainApp : null, 'Asosiy Mini App (BotFather)', bot?.mainApp ? 'Yoqilgan — mahsulot havolalari ilovani to‘g‘ridan-to‘g‘ri ochadi' : "Yoqilmagan: @BotFather → /mybots → bot → Bot Settings → Configure Mini App → Enable Mini App → manzilni yuboring")}
 ${row(!!out.db, "Ma'lumotlar bazasi", out.db ? `Ulangan · mahsulotlar: ${out.products ?? 0}` : esc(String(out.dbError || 'Ulanmagan (DATABASE_URL yo‘q)')))}

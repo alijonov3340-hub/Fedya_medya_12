@@ -357,10 +357,9 @@ const actions: Record<string, (req: VercelRequest, d: Db, b: any, me: { id: numb
       priv.paymentToken = token;
     }
     if (!next.payments.cash && !(paymentToken(priv) && priv.onlineEnabled)) next.payments.cash = true;
-    // bot profilidagi tavsifda: do'kon nomi, shiori, yetkazish va to'lov — o'zgarsa, tavsif ham yangilanadi
-    const sig = (x: typeof next, p: typeof priv) =>
-      JSON.stringify([x.shopName, ...(['uz', 'ru', 'en'] as const).map((l) => x.tagline?.[l] || ''), x.delivery.city.enabled, x.delivery.region.enabled, !!paymentToken(p) && p.onlineEnabled !== false]);
-    const describe = sig(next, priv) !== sig(s.stored, s.priv);
+    // bot profilidagi tavsifda do'kon nomi va shiori bor — o'zgarsa, tavsif ham yangilanadi
+    const sig = (x: typeof next) => JSON.stringify([x.shopName, ...(['uz', 'ru', 'en'] as const).map((l) => x.tagline?.[l] || '')]);
+    const describe = sig(next) !== sig(s.stored);
     await kvSet(d, 'settings', next);
     await kvSet(d, 'private', priv);
     await bumpCatalog(d);
