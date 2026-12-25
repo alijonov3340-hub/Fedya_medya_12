@@ -1,23 +1,47 @@
-import { SHOP } from '../../shared/catalog';
-import { formatPrice } from '../i18n';
-import { useStore } from '../store';
-import { IconPhone } from '../components/Icons';
+import { useEffect } from 'react';
+import { Screen } from '../components/Screen';
+import { TgReceiptCard } from '../components/TgReceipt';
+import { Button } from '../components/ui';
+import { useT } from '../i18n';
+import { navigate } from '../lib/router';
+import { haptic, inTelegram } from '../lib/telegram';
 
-export function Success({ orderId, total }: { orderId: string; total: number }) {
-  const { t, lang } = useStore();
+/** tg — saytdagi buyurtma uchun chekni Telegram'da olish kodi (Telegram ichida bo'lmaydi) */
+export function Success({ id, paid, tg }: { id: string; paid?: boolean; tg?: string }) {
+  const t = useT();
+  useEffect(() => {
+    haptic.success();
+  }, []);
   return (
-    <main className="page success">
-      <div className="success-badge">
-        <svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" /><path d="M15 27l7 7 15-16" /></svg>
+    <Screen
+      className="success"
+      bar={
+        <div className="bar-col">
+          <Button block onClick={() => navigate.replace({ name: 'order', id })}>
+            {t.track}
+          </Button>
+          <Button block variant="ghost" onClick={() => navigate.tab('home')}>
+            {t.continue_shopping}
+          </Button>
+        </div>
+      }
+    >
+      <div className="success-hero">
+        <div className="success-mark" aria-hidden="true">
+          <svg viewBox="0 0 52 52">
+            <circle cx="26" cy="26" r="24" />
+            <path d="M15 27.5 22.5 35 37.5 19" />
+          </svg>
+        </div>
+        <h1>{t.success_title}</h1>
+        <p>{paid ? t.success_paid : t.success_text}</p>
+        <div className="order-no">
+          <span>{t.order_no}</span>
+          <b>#{id}</b>
+        </div>
+        <p className="hint">{inTelegram ? t.success_bot : t.success_track}</p>
       </div>
-      <h1>{t.successTitle}</h1>
-      <p className="muted">{t.successText}</p>
-      <div className="order-card">
-        <div className="sum-row"><span className="muted">{t.orderNo}</span><b>#{orderId}</b></div>
-        <div className="sum-row"><span className="muted">{t.total}</span><b>{formatPrice(total, lang)}</b></div>
-        <div className="sum-row"><span className="muted">{t.payment}</span><span>{t.paymentCash}</span></div>
-      </div>
-      <a className="btn-secondary" href={`tel:${SHOP.phoneRaw}`}><IconPhone size={18} /> {SHOP.phone}</a>
-    </main>
+      {!inTelegram && <TgReceiptCard start={tg} />}
+    </Screen>
   );
 }

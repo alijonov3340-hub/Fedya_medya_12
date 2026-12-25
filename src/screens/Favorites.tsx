@@ -1,24 +1,43 @@
-import { PRODUCTS, type Product } from '../../shared/catalog';
+import { useMemo } from 'react';
+import type { Product } from '../../shared/types';
+import { ProductGrid } from '../components/ProductCard';
+import { Screen } from '../components/Screen';
+import { Button, Empty } from '../components/ui';
+import { useT } from '../i18n';
+import { navigate } from '../lib/router';
 import { useStore } from '../store';
-import { Empty, ProductCard } from '../components/ProductCard';
-import { IconHeart } from '../components/Icons';
 
-export function Favorites({ onOpen, onBrowse }: { onOpen: (p: Product) => void; onBrowse: () => void }) {
-  const { t, favs } = useStore();
-  const list = PRODUCTS.filter((p) => favs.includes(p.id));
+export function Favorites() {
+  const t = useT();
+  const favs = useStore((s) => s.favs);
+  const catalog = useStore((s) => s.catalog);
+  const list = useMemo(() => {
+    const m = new Map((catalog?.products || []).map((p) => [p.id, p]));
+    return favs.map((id) => m.get(id)).filter((p): p is Product => !!p);
+  }, [favs, catalog]);
+
   return (
-    <main className="page">
-      <h1 className="page-title">{t.tabFav}</h1>
+    <Screen tab="favs">
+      <header className="page-head">
+        <h1>{t.favs_title}</h1>
+        {list.length > 0 && <span className="page-count">{list.length}</span>}
+      </header>
       {list.length ? (
-        <div className="grid">{list.map((p, i) => <ProductCard key={p.id} p={p} onOpen={onOpen} index={i} />)}</div>
+        <div className="pad">
+          <ProductGrid products={list} />
+        </div>
       ) : (
         <Empty
-          icon={<IconHeart size={30} />}
-          title={t.favEmpty}
-          hint={t.favEmptyHint}
-          action={<button className="btn-secondary" onClick={onBrowse}>{t.toCatalog}</button>}
+          icon="heart"
+          title={t.favs_empty}
+          text={t.favs_empty_hint}
+          action={
+            <Button size="md" onClick={() => navigate.tab('catalog')}>
+              {t.to_catalog}
+            </Button>
+          }
         />
       )}
-    </main>
+    </Screen>
   );
 }

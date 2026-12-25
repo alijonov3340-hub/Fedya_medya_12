@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import type { Art } from '../../shared/catalog';
+import type { Art } from '../../shared/types';
 
 /** Mahsulotlarning vektor illyustratsiyalari: rang tanlanganda kiyim rangi o'zgaradi. */
 
