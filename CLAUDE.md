@@ -43,7 +43,14 @@ Matnlarda do'konni "erkaklar kiyimi do'koni" deb yozmang.
   (`X-Web-Key`, localStorage `am:wk`; bazada faqat xeshi `order.web`, `userId = 0`). Chek adminlarga botda ("🌐 sayt").
   Mijoz "Chekni Telegram'da olish" → `/start w_<id>_<kod>` (kod = HMAC(bot tokeni, buyurtma ID)) — buyurtma uning Telegram'iga
   ulanadi, chek va holat xabarlari botda keladi. Cheklov: brauzerdan 5, IP dan 10, jami 60 buyurtma/soat (`api/app.ts` → `WEB_LIMIT`).
-  SEO: `index.html` (title, description, Open Graph, `public/og-v2.jpg`; eski `og.jpg` ham shu rasm), mahsulot sahifasi sarlavhasi, `/sitemap.xml` va `/robots.txt`
+  SEO: `index.html` (title, description, Open Graph, `public/og-v3.jpg` — yetkazish yozuvlarisiz; eski `og.jpg`, `og-v2.jpg` ham
+  shu rasm bilan almashtirilgan; canonical va `og:url` — production bosh sahifa, `pages.ts` ularni almashtiradi; JSON-LD `#site-ld`:
+  `WebSite` (Google'da sayt nomi "Alif Market", `alternateName`) va `OnlineStore` (logo `brand/bot-avatar-v1.jpg`, `sameAs` — bot va
+  kanal). Bu teglarda production manzili yozilgan — domen o'zgarsa yangilang. Tavsiflarda yetkazish/to'lov yozilmaydi),
+  IndexNow (`api/_lib/indexnow.ts`, kalit ochiq: `public/<INDEXNOW_KEY>.txt`): production'da bot sozlanganda va keyin har yangi
+  instansda sahifalar ro'yxati (bosh sahifa, `/p/`, davom etayotgan `/s/`) o'zgargan bo'lsa — ko'pi bilan 6 soatda bir marta —
+  Bing/Yandex'ga yuboriladi, `kv` → `indexnow`, `/api/setup` → `indexnow`; lokalda faqat `INDEXNOW_API` berilsa. Google IndexNow'ni
+  olmaydi — Search Console (egasi tasdiqlaydi, HTML teg kodini `index.html` ga qo'shish kerak). Mahsulot sahifasi sarlavhasi, `/sitemap.xml` va `/robots.txt`
   (`vercel.json` rewrites → `api/app?r=sitemap|robots`), mahsulot/aksiya ulashish sahifalari `/p/<id>`, `/s/<id>` va
   Google Merchant lentasi `/google-feed.xml` (pastda "Ulashish sahifalari").
 - **Admin panel (ilova ichida):** statistika va 7 kunlik grafik, buyurtmalar (holat o'zgartirish → mijozga bot xabari,

@@ -10,6 +10,7 @@ import { appUrl, botToken, oldBotToken, tg, tgUpload, tgWith, webhookSecret } fr
 import { SHOP_TEXT } from '../../shared/seed.js';
 import { pick } from '../../shared/shop.js';
 import { channelProfileOnce, connectEnvChannel } from './channel.js';
+import { pingIndexNow } from './indexnow.js';
 
 const SETUP_VERSION = 8; // 6: webhook my_chat_member ham oladi (bot kanalga admin qilinganini bilish uchun); 7: tavsif — ommaviy bozor;
 // 8: tavsifda yetkazish/to'lov qatorlari yo'q, kanalga tavsif va logo (bir marta)
@@ -53,6 +54,8 @@ export async function maybeSetupBot(req: VercelRequest) {
   } else {
     if (!st.meAt || now - st.meAt > 6 * 3600e3) await refreshMe(d, st);
     await connectEnvChannel(d).catch((e) => console.warn('env channel', e));
+    // yangi mahsulotlar bo'lsa — Bing/Yandex'ga xabar (ko'pi bilan 6 soatda bir marta)
+    await pingIndexNow(d, url).catch((e) => console.warn('indexnow', (e as Error).message));
   }
 }
 
@@ -131,6 +134,9 @@ export async function setupBot(d: Db | null, url: string, force: boolean) {
     // kanalga tavsif va do'kon logosi — bir marta
     const prof = d ? await channelProfileOnce(d, url, me.username).catch((e) => `Kanal tavsifi/logosi: ${(e as Error).message}`) : null;
     if (prof) steps.push(prof);
+    // qidiruv tizimlariga (Bing, Yandex) sahifalar ro'yxati — o'zgargan bo'lsa
+    const ix = d ? await pingIndexNow(d, url).catch((e) => `Qidiruv tizimlari: ${(e as Error).message}`) : null;
+    if (ix) steps.push(ix);
     return { ok: true, steps, bot: next, force };
   } catch (e) {
     const error = (e as Error).message;

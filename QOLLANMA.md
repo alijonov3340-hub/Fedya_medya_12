@@ -236,6 +236,13 @@ hech qayerda alohida yozilmaydi — faqat buyurtma berishda xaridor manzil turin
 - **Google Shopping (bepul):** Google Merchant Center'da (merchants.google.com) do'kon qo'shib, «Mahsulotlar» →
   «Lenta qo'shish» → «Rejalashtirilgan yuklab olish» ga `https://alif-market-rho.vercel.app/google-feed.xml` ni yozsangiz,
   mahsulotlaringiz Google'ning «Xaridlar» bo'limida chiqadi (narx va chegirmalar o'zi yangilanadi).
+- Google'da sayt nomi **"Alif Market"** bo'lib chiqishi uchun maxsus belgi qo'shilgan (logotip va Telegram havolalari bilan).
+  Diqqat: "Alif" nomi bilan katta kompaniya (Alif bank, Alif Shop) bor, shuning uchun "Alif market" deb qidirilganda
+  ular ham chiqadi. Do'koningizni aniqroq topish uchun xaridorlar **"Alif Market onlayn bozor"** yoki **"AlifMarketUz"** deb qidirishi mumkin.
+- **Bing va Yandex**ga sahifalar ro'yxati o'zi yuboriladi (yangi mahsulot qo'shilganda ham, ko'pi bilan 6 soatda bir marta).
+  Holatini `https://alif-market-rho.vercel.app/api/setup` sahifasidagi «Qidiruv tizimlari» qatorida ko'rasiz.
+- Kompyuterda bir marta ochilgandan keyin Chrome manzil qatoriga **"alif"** deb yozishning o'zi yetadi — Chrome saytni eslab qoladi
+  va o'zi taklif qiladi. Qulaylik uchun saytni **xatcho'pga** (☆ tugmasi) qo'shib qo'ying.
 - Google yangi saytni odatda **bir necha kundan bir necha haftagacha** topadi. Tezlashtirish uchun:
   1. Sayt havolasini Instagram profilingizga, Telegram kanalingizga va boshqa sahifalaringizga qo'ying.
   2. (Ixtiyoriy) **Google Search Console** (search.google.com/search-console) → **"URL prefiksi"** →

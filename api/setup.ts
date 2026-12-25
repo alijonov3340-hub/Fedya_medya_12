@@ -11,6 +11,7 @@ import { getUploadDiag, type UploadDiag } from './_lib/diag.js';
 import { blobEnabled } from './_lib/media.js';
 import { legacyToken, setupBot } from './_lib/setup.js';
 import { getChannel, getChannelProfile } from './_lib/channel.js';
+import { getIndexNow, type IndexNowState } from './_lib/indexnow.js';
 import { appUrl, botToken, envAdminChats, esc, tg } from './_lib/tg.js';
 
 const row = (ok: boolean | null, title: string, detail: string) =>
@@ -77,6 +78,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       : null;
     // Rasm yuklash: nechtasi yuklandi va oxirgi xatolar (shaxsiy ma'lumotsiz)
     out.uploads = await getUploadDiag(d);
+    // Bing/Yandex'ga oxirgi marta qachon va nechta sahifa yuborilgani
+    const ix = await getIndexNow(d);
+    out.indexnow = ix ? { at: ix.at, count: ix.count, status: ix.status, error: ix.error || null } : null;
   }
 
   if (req.query.format === 'json') return res.status(200).json(out);
@@ -84,6 +88,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const w = out.webhook as { url?: string; lastError?: string | null; error?: string } | undefined;
   const pay = out.payments as { online: boolean; token: boolean } | undefined;
   const up = out.uploads as UploadDiag | undefined;
+  const ix = out.indexnow as Pick<IndexNowState, 'at' | 'count' | 'status' | 'error'> | null | undefined;
   const ch = out.channel as
     | { title: string; username: string | null; error: string | null; profile: { description: string; photo: string } | null }
     | null
@@ -117,6 +122,7 @@ ${row(bot ? !!bot.mainApp : null, 'Asosiy Mini App (BotFather)', bot?.mainApp ? 
 ${row(!!out.db, "Ma'lumotlar bazasi", out.db ? `Ulangan · mahsulotlar: ${out.products ?? 0}` : esc(String(out.dbError || 'Ulanmagan (DATABASE_URL yo‘q)')))}
 ${row(!!out.blob, 'Rasmlar ombori', out.blob ? 'Vercel Blob ulangan' : 'Ulanmagan — rasmlar bazada saqlanadi')}
 ${row(up ? !up.issues.some((i) => i.where !== 'blob' && Date.now() - Date.parse(i.at) < 864e5) : null, 'Rasm yuklash', upDetail)}
+${row(ix ? ix.status !== null && ix.status < 300 : null, 'Qidiruv tizimlari (Bing, Yandex)', ix ? esc(ix.status !== null && ix.status < 300 ? `${tashkent(ix.at)} — ${ix.count} ta sahifa yuborildi` : `${tashkent(ix.at)} — yuborilmadi: ${ix.error || ix.status}`) : "Hali yuborilmagan (bot sozlanganda yuboriladi)")}
 ${row(Number(out.admins || 0) > 0, 'Adminlar', `${out.admins ?? out.adminChats} ta`)}
 ${row(pay ? pay.online : null, "Onlayn to'lov (Click/Payme)", pay?.online ? 'Yoqilgan' : pay?.token ? "Kalit bor, lekin o'chirilgan" : "Kalit qo'yilmagan — Admin panel → Sozlamalar → To'lov")}
 </ul></main></html>`;
